@@ -1,0 +1,23 @@
+# ===== Keil MDK-ARM 编译产物 =====
+# 编译输出目录（.o/.d/.crf/.axf/.hex/.map/.lnp/.sct/.dep/.htm）
+MDK-ARM/27King_BR/
+
+# Keil 界面状态文件（含用户名）
+MDK-ARM/*.uvguix.*
+
+# 反汇编列表文件
+MDK-ARM/*.lst
+
+# RTE 与调试配置（自动生成）
+MDK-ARM/RTE/
+MDK-ARM/DebugConfig/
+
+# ===== 通用编译中间产物 =====
+*.o
+*.d
+*.crf
+*.axf
+*.hex
+*.map
+*.lnp
+*.dep
