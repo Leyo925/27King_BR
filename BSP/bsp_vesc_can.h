@@ -6,19 +6,18 @@
 
 /*
  * 电机极对数：机械转速 = 电转速 / 极对数
- * 24N28P 电机为 14 对极，请按实际电机修改。
  * 作用：发送时把机械 RPM 换算成电角速度 ERPM；接收时把 ERPM 换回机械 RPM。
  */
-#define VESC_PAIRS_OF_POLES   14
+#define VESC_PAIRS_OF_POLES   21
 
 /*
  * 四个电调的 CAN ID（对应四个轮子位置，俯视车头朝上）。
  * 每个 ID 在 VESC Tool 里配置，需与电调实际设置一致。
  */
-#define VESC_ID_FL   103   /* 前左（左上角 -135°） */
-#define VESC_ID_FR   91    /* 前右（右上角 135°） */
-#define VESC_ID_RL   121   /* 后左（左下角 -45°） */
-#define VESC_ID_RR   80    /* 后右（右下角 45°） */
+#define VESC_ID_FL   121   /* 前左 */
+#define VESC_ID_FR   91    /* 前右 */
+#define VESC_ID_RL   80    /* 后左 */
+#define VESC_ID_RR   103   /* 后右 */
 
 /*
  * VESC CAN 指令枚举（与 VESC CAN 协议一致，仅保留本工程用到部分）。

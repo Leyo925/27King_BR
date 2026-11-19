@@ -121,10 +121,12 @@ void Chassis_Speed_Compose(const float wheel_vel[WHEEL_NUM], Chassis_Velocity *v
  * @param   wz       旋转角速度 rad/s（逆时针为正）
  * @note    需在控制循环中持续调用（VESC 转速指令需不断刷新）
  */
-void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz)
+void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz, float dt)
 {
     Chassis_Velocity vel;
     float wheel_vel[WHEEL_NUM];
+
+    if (dt <= 0.0f) { dt = 0.001f; }   /* 防御：避免软刹车缓降速率除零/异常 */
 
     vel.vx = vx;
     vel.vy = vy;
@@ -148,7 +150,7 @@ void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz)
                 float target  = chassis->brake_target_rpm[i];      /* 缓降目标转速 */
 
                 /* 目标转速缓降到 0（软刹车） */
-                float step = CHASSIS_BRAKE_DECEL * CHASSIS_BRAKE_DT;
+                float step = CHASSIS_BRAKE_DECEL * dt;
                 if (target >  step)      target -= step;
                 else if (target < -step) target += step;
                 else                     target  = 0.0f;
@@ -157,7 +159,11 @@ void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz)
                 /* 停稳判定：实际转速连续低速 STILL_CYCLES 个周期 */
                 if (fb_erpm > -CHASSIS_BRAKE_STILL_ERPM && fb_erpm < CHASSIS_BRAKE_STILL_ERPM)
                 {
-                    chassis->brake_still_cnt[i]++;
+                    /* 限幅到 STILL_CYCLES 就不再累加，防止 uint16 长期低速溢出 */
+                    if (chassis->brake_still_cnt[i] < CHASSIS_BRAKE_STILL_CYCLES)
+                    {
+                        chassis->brake_still_cnt[i]++;
+                    }
                 }
                 else
                 {

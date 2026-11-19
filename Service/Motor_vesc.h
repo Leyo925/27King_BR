@@ -37,37 +37,36 @@
 #define CHASSIS_PI          3.14159265358979f
 
 /* ===== 底盘几何参数（按实际车体测量后修改）===== */
-#define WHEEL_RADIUS        0.0745f               /* 麦轮半径（m），按新轮径实测修改 */
+#define WHEEL_RADIUS        0.077f               /* 麦轮半径（m），按新轮径实测修改 */
 #define WHEEL_CIRCUMFERENCE (2.0f * CHASSIS_PI * WHEEL_RADIUS)  /* 轮周长（m） */
 
 /* 麦轮几何：直接量轮子中心到轮子中心的距离（不用找车体中心） */
-#define CHASSIS_WHEELBASE   0.40f                 /* 轴距：前后轮中心纵向距离 (m)，务必按实测改 */
-#define CHASSIS_TRACK       0.40f                 /* 轮距：左右轮中心横向距离 (m)，务必按实测改 */
+#define CHASSIS_WHEELBASE   0.415f                 /* 轴距：前后轮中心纵向距离 (m) */
+#define CHASSIS_TRACK       0.47942f                 /* 轮距：左右轮中心横向距离 (m) */
 /* 麦轮旋转系数 = 半轴距 + 半轮距 = (轴距 + 轮距) / 2 */
 #define CHASSIS_MECANUM_COEF ((CHASSIS_WHEELBASE + CHASSIS_TRACK) / 2.0f)
 
 /* ===== 传动与电机参数 ===== */
-#define GEAR_RATIO          (82.0f / 36.0f)       /* 减速比 82:36，电机转速 = 轮转速 × GEAR_RATIO */
-#define GEAR_EFFICIENCY     0.85f                 /* 减速箱效率（估算 85%） */
-#define MOTOR_KT_NM_PER_A   0.04244f              /* 电机扭矩常数 KT（Nm/A），MN705_KV225 */
+#define GEAR_RATIO          1.0f
+#define GEAR_EFFICIENCY     1.0f     
+#define MOTOR_KT_NM_PER_A   0.04f              /* 电机扭矩常数 KT（Nm/A） */
 #define WHEEL_KT_NM_PER_A   (MOTOR_KT_NM_PER_A * GEAR_RATIO * GEAR_EFFICIENCY) /* 轮上等效力矩系数（Nm/A） */
-#define MOTOR_MAX_CURRENT_A 20.0f                 /* 电机最大电流（A） */
-#define MOTOR_MAX_CURRENT_MA 20000                /* 电机最大电流（mA） */
+#define MOTOR_MAX_CURRENT_A 35.0f                 /* 电机最大电流（A） */
+#define MOTOR_MAX_CURRENT_MA 35000                /* 电机最大电流（mA） */
 
 /* ===== 转速限幅 ===== */
-#define WHEEL_SPEED_MAX     1200.0f               /* 电机最大转速（RPM） */
+#define WHEEL_SPEED_MAX     2700.0f               /* 电机最大转速（RPM） */
 
 /* 静止死区：目标转速绝对值低于该值视为"停止"，切电流 0（无转矩），
  * 避免转速闭环在零速无感状态下自激抖动（电机极小幅度来回空转） */
-#define CHASSIS_STOP_RPM    60.0f
+#define CHASSIS_STOP_RPM    5.0f
 
 /* 主动刹车（软刹车）：目标转速进入死区后，用速度环（SetRpm）把目标转速缓降到 0，
  * 减速交给 VESC 内部速度环闭环，避免外部电流刹车刹过头过零震荡；
  * 实际转速连续低速一段时间判定停稳，切电流 0 保持静止，避免无感零速观测器漂移抖动 */
-#define CHASSIS_BRAKE_DECEL         2000.0f  /* 刹车减速度（RPM/s），越大刹得越急 */
-#define CHASSIS_BRAKE_STILL_ERPM    500.0f    /* 停稳判定阈值（ERPM）：实际转速低于此视为停 */
-#define CHASSIS_BRAKE_STILL_CYCLES  50       /* 连续低速周期数（1ms/周期）：达到才切电流 0 */
-#define CHASSIS_BRAKE_DT            0.001f   /* 控制周期（s），与底盘任务 1ms 节拍一致 */
+#define CHASSIS_BRAKE_DECEL         3000.0f  /* 刹车减速度（RPM/s），越大刹得越急 */
+#define CHASSIS_BRAKE_STILL_ERPM    1000.0f    /* 停稳判定阈值（ERPM）：实际转速低于此视为停 */
+#define CHASSIS_BRAKE_STILL_CYCLES  50       /* 连续低速周期数：达到才切电流 0（刹车 dt 由调用方传入）*/
 
 /* 停稳后手刹锁死电流（防溜坡） */
 #define CHASSIS_HANDBRAKE_CURRENT_MA 5000     /* 停稳锁死电流（mA），按实测调 */
@@ -116,8 +115,9 @@ void Chassis_Speed_Decompose(const Chassis_Velocity *vel, float wheel_vel[WHEEL_
 /* 正运动学：四个轮子线速度 → 车体速度（用于里程计/调试） */
 void Chassis_Speed_Compose(const float wheel_vel[WHEEL_NUM], Chassis_Velocity *vel);
 
-/* 底盘运动：把车体速度分解并下发到四个电机（RPM 模式），需在控制循环中持续调用 */
-void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz);
+/* 底盘运动：把车体速度分解并下发到四个电机（RPM 模式），需在控制循环中持续调用
+ * @param  dt  本周期时长(s)，供软刹车缓降速率换算用（由控制循环实测传入） */
+void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz, float dt);
 
 /////* 轮上扭矩(Nm) → 电机电流(A) */
 ////float Chassis_TorqueToCurrent(float torque_nm);

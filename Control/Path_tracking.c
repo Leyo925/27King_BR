@@ -61,6 +61,8 @@ void Tracking_Update(Tracking_t *tr,
                      float vx_des, float vy_des, float yaw_des,
                      float x, float y, float yaw,
                      float x_t, float y_t,
+                     uint8_t enable_pos,
+                     uint8_t enable_yaw,
                      float dt,
                      float *vx, float *vy, float *wz)
 {
@@ -89,7 +91,7 @@ void Tracking_Update(Tracking_t *tr,
     {
         dex_b  = (ex_b  - tr->ex_b_prev)  / dt;
         dey_b  = (ey_b  - tr->ey_b_prev)  / dt;
-        de_yaw = (e_yaw - tr->e_yaw_prev) / dt;
+        de_yaw = wrap_pi(e_yaw - tr->e_yaw_prev) / dt;   /* wrap 后差分，消除 ±π 跳变尖峰 */
     }
     else
     {
@@ -103,9 +105,27 @@ void Tracking_Update(Tracking_t *tr,
     tr->e_yaw_prev = e_yaw;
 
     /* ---- PD 纠偏量 ---- */
-    dvx = tr->kp_pos * ex_b + tr->kd_pos * dex_b;
-    dvy = tr->kp_pos * ey_b + tr->kd_pos * dey_b;
-    dwz = tr->kp_yaw * e_yaw + tr->kd_yaw * de_yaw;
+    /* 前馈跑阶段（enable_pos=0）不用位置 PD；修正阶段才启用 */
+    if (enable_pos != 0u)
+    {
+        dvx = tr->kp_pos * ex_b + tr->kd_pos * dex_b;
+        dvy = tr->kp_pos * ey_b + tr->kd_pos * dey_b;
+    }
+    else
+    {
+        dvx = 0.0f;
+        dvy = 0.0f;
+    }
+
+    /* 模式一（不控 yaw）时 wz=0，完全不干预航向 */
+    if (enable_yaw != 0u)
+    {
+        dwz = tr->kp_yaw * e_yaw + tr->kd_yaw * de_yaw;
+    }
+    else
+    {
+        dwz = 0.0f;
+    }
 
     /* ---- 合成（前馈 + 反馈）并限幅 ---- */
     if (vx != NULL) { *vx = clampf(vx_des + dvx, -tr->v_max, tr->v_max); }

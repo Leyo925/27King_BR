@@ -1,7 +1,5 @@
 #include "odom.h"
 
-#include "bsp_vesc_can.h"   /* Vesc_Motor_U8 */
-
 #include <math.h>
 
 /* --------------------------------------------------------------------------
@@ -48,7 +46,7 @@ void Odom_Update(Odom_t *o, float dt)
     /* 电机转速 -> 轮线速度（Rpm 可正负，乘 dir 还原驱动方向） */
     for (i = 0; i < WHEEL_NUM; i++)
     {
-        wheel_vel[i] = Chassis_Rpm_To_WheelVel(Vesc_Motor_U8[i + 1].RxData.Rpm)
+        wheel_vel[i] = Chassis_Rpm_To_WheelVel(o->chassis->motor[i]->RxData.Rpm)
                        * (float)o->chassis->dir[i];
     }
 

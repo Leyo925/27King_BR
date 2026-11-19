@@ -39,14 +39,6 @@ typedef struct {
     uint8_t has_prev;   /* 首帧无历史误差 */
 } Tracking_t;
 
-/* 默认参数（可修改） */
-#define TRK_DEFAULT_KP_POS   1.0f
-#define TRK_DEFAULT_KD_POS   0.1f
-#define TRK_DEFAULT_KP_YAW   1.5f
-#define TRK_DEFAULT_KD_YAW   0.05f
-#define TRK_DEFAULT_V_MAX    1.5f
-#define TRK_DEFAULT_W_MAX    3.0f
-
 /* 初始化 */
 void Tracking_Init(Tracking_t *tr, const Tracking_Cfg *cfg);
 
@@ -55,6 +47,8 @@ void Tracking_Update(Tracking_t *tr,
                      float vx_des, float vy_des, float yaw_des,  /* 来自速度规划 */
                      float x, float y, float yaw,                /* 雷达实际位姿 */
                      float x_t, float y_t,                       /* 目标点 */
+                     uint8_t enable_pos,                         /* 1=用位置 PD，0=不用（纯前馈） */
+                     uint8_t enable_yaw,                         /* 1=控 yaw，0=不控（wz=0） */
                      float dt,
                      float *vx, float *vy, float *wz);           /* 最终下发 */
 
