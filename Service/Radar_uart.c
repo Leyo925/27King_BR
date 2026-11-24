@@ -20,6 +20,7 @@
  *****************************************************************************/
 #include "Radar_uart.h"
 
+#include "main.h"       /* __DMB()：中断发布 / 任务读取之间加屏障 */
 #include <string.h>     /* memcpy / memmove */
 
 #include "bsp_uart.h"   /* 只有本 .c 看得见 bsp */
@@ -32,9 +33,14 @@
 #define RADAR_DATA_OFS    2u    /* 数据区起始下标 */
 
 /* ==================== 本模块持有的资源 ==================== */
-/* 环形接收缓冲：归本模块所有，大小 = 2 倍帧长，一帧始终连续 */
+/* 环形接收缓冲：归本模块所有，大小 = 2 倍帧长，一帧始终连续。
+ * ★ 必须放在 DMA1 可访问的内存：H7 的 DMA1/DMA2 访问不到 DTCM（0x20000000）。
+ *   本工程 .bss 实际落在 AXI SRAM（RW_IRAM2 = 0x24000000），DMA 可达；
+ *   这里仍用绝对地址钉在 AXI 末尾（0x2404F000），避免以后 .bss 增长后重叠，
+ *   也避免有人把 .bss 挪回 DTCM 时雷达突然收不到（bsp_sr.c 已踩过这个坑）。
+ *   AXI SRAM 范围 0x24000000~0x2404FFFF，当前链接用量到 0x24040048 左右。 */
 #define RADAR_BUF_SIZE    (2u * RADAR_FRAME_LEN)
-static uint8_t  s_radar_buf[RADAR_BUF_SIZE];
+static uint8_t  s_radar_buf[RADAR_BUF_SIZE] __attribute__((at(0x2404F000)));
 
 /* 解包暂存区：跨"空闲交付"缓存半帧 */
 #define RADAR_STAGE_SIZE  (RADAR_BUF_SIZE + RADAR_FRAME_LEN)
@@ -44,8 +50,9 @@ static uint16_t s_radar_stage_len;
 /* 双缓冲：中断只写 s_radar_work，一帧校验通过后原子发布指针给 app 读。
  * app 通过 Radar_Get() 拿到的始终是完整一帧，不会读到半新半旧的撕裂数据。 */
 static Radar_Data            s_radar_data[2];
-static volatile Radar_Data  *s_radar_pub;   /* 已发布缓冲（app 只读） */
-static Radar_Data           *s_radar_work;  /* 中断正在写的缓冲 */
+/* 指针本身必须 volatile：中断里改、任务里读，否则编译器可能缓存旧指针 */
+static Radar_Data * volatile  s_radar_pub;   /* 已发布缓冲（app 只读） */
+static Radar_Data           *s_radar_work;   /* 中断正在写的缓冲 */
 
 /* --------------------------------------------------------------------------
  * 累加和：前 14 字节（下标 0..13）逐字节相加，低 8 位由 uint8 自然截断
@@ -80,6 +87,13 @@ static int32_t radar_frame_decode(const uint8_t *p, Radar_Data *out)
     memcpy(&out->x,   &p[RADAR_DATA_OFS + 0u],  sizeof(float));
     memcpy(&out->y,   &p[RADAR_DATA_OFS + 4u],  sizeof(float));
     memcpy(&out->yaw, &p[RADAR_DATA_OFS + 8u],  sizeof(float));
+
+    /* ---- 数值有效性（NaN/Inf/荒谬值一律判错帧）----
+     * NaN 与任何数比较都为假，所以写成"必须落在区间内"的取反形式也能拦住 NaN。
+     * 量程放得很宽，只做保护，不做坐标/单位换算：协议约定 x/y 为米、yaw 为弧度。 */
+    if (!((out->x > -1.0e4f) && (out->x < 1.0e4f)))       { return SER_ERR_LIMIT; }
+    if (!((out->y > -1.0e4f) && (out->y < 1.0e4f)))       { return SER_ERR_LIMIT; }
+    if (!((out->yaw > -1.0e4f) && (out->yaw < 1.0e4f)))   { return SER_ERR_LIMIT; }
 
     /* frames 不在此自增：由 radar_parse 在整帧通过后统一续接发布，保证计数连续 */
     return SER_OK;
@@ -118,6 +132,7 @@ static int32_t radar_parse(const uint8_t *buf, uint16_t len)
         if (n == (uint16_t)RADAR_FRAME_LEN) {
             /* 整帧校验通过：续接帧计数，然后原子发布（交换双缓冲指针） */
             s_radar_work->frames = s_radar_pub->frames + 1u;
+            __DMB();   /* 先写完数据，再切指针，防止重排 */
             {
                 Radar_Data *old_pub = (Radar_Data *)s_radar_pub;
                 s_radar_pub  = s_radar_work;
@@ -172,5 +187,7 @@ int32_t Radar_Init(void)
 /* ③ 获取雷达数据：返回当前已发布的完整一帧（app 只读，勿改） */
 const Radar_Data *Radar_Get(void)
 {
-    return (const Radar_Data *)s_radar_pub;
+    const Radar_Data *p = (const Radar_Data *)s_radar_pub;
+    __DMB();   /* 先取指针再读结构体，防止重排 */
+    return p;
 }

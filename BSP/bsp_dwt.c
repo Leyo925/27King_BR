@@ -48,7 +48,7 @@ static void DWT_CNT_Update(uint32_t cnt_now)
 /*
  * 作用：使能 DWT 跟踪单元、清零并启动周期计数器 CYCCNT，并记录主频。
  * 入参：cpu_freq_mhz = CPU 主频(MHz)。
- *        本项目 HSE=24MHz，PLLM=2/PLLN=40/PLLP=1，SYSCLK = 24/2*40 = 480MHz，传 480。
+ *        本项目 HSE=25MHz，PLLM=5/PLLN=96/PLLP=1，SYSCLK = 25/5*96 = 480MHz，传 480。
  * 返回：无。
  * 用法：开循环前调用一次：DWT_Init(480);
  */

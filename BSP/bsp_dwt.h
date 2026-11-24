@@ -12,7 +12,7 @@ extern DWT_Time_t SysTime;   /* 全局时间，DWT_SysTimeUpdate() 刷新 */
  * 作用：初始化 DWT 时钟。使能内核周期计数器 CYCCNT（每过一个 CPU 时钟就 +1），
  *       并记录主频，供后续把"周期数"换算成"真实时间"。
  * 入参：cpu_freq_mhz = CPU 主频，单位 MHz。
- *        本项目 HSE=24MHz，PLLM=2/PLLN=40/PLLP=1，SYSCLK = 24/2*40 = 480MHz，就传 480。
+ *        本项目 HSE=25MHz，PLLM=5/PLLN=96/PLLP=1，SYSCLK = 25/5*96 = 480MHz，就传 480。
  * 返回：无。
  * 用法：在开循环之前调用一次即可：
  *           DWT_Init(480);

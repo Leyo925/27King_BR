@@ -1,5 +1,7 @@
 #include "Motor_vesc.h"
 
+#include <stddef.h>   /* NULL */
+
 /*
  * 数值限幅：把 v 限制在 [lo, hi] 区间
  */
@@ -114,6 +116,60 @@ void Chassis_Speed_Compose(const float wheel_vel[WHEEL_NUM], Chassis_Velocity *v
 }
 
 /**
+ * @brief   Chassis_GetWheelVel：读电机反馈，得到四个轮子的线速度
+ * @param   chassis   底盘结构体指针（只读）
+ * @param   wheel_vel 输出：四个轮子线速度（m/s），顺序 FL/FR/RL/RR
+ * @note    电机 Rpm 乘安装方向 dir 还原驱动方向；未绑定的电机按 0 处理，
+ *          避免上层（里程计等）不判空直接解引用导致 HardFault。
+ */
+void Chassis_GetWheelVel(const Chassis_TypeDef *chassis, float wheel_vel[WHEEL_NUM])
+{
+    int i;
+
+    if ((chassis == NULL) || (wheel_vel == NULL)) { return; }
+
+    for (i = 0; i < WHEEL_NUM; i++)
+    {
+        if (chassis->motor[i] != NULL)
+        {
+            wheel_vel[i] = Chassis_Rpm_To_WheelVel(chassis->motor[i]->RxData.Rpm)
+                           * (float)chassis->dir[i];
+        }
+        else
+        {
+            wheel_vel[i] = 0.0f;
+        }
+    }
+}
+
+/**
+ * @brief   Chassis_GetFeedbackVelocity：轮速反馈正解 -> 车体实际速度
+ * @param   chassis 底盘结构体指针（只读）
+ * @param   vel     输出：车体速度（vx/vy/wz，车体系）
+ */
+void Chassis_GetFeedbackVelocity(const Chassis_TypeDef *chassis, Chassis_Velocity *vel)
+{
+    float wheel_vel[WHEEL_NUM];
+
+    if (vel == NULL) { return; }
+
+    Chassis_GetWheelVel(chassis, wheel_vel);
+    Chassis_Speed_Compose(wheel_vel, vel);
+}
+
+/**
+ * @brief   Chassis_Stop：停车
+ * @param   chassis 底盘结构体指针
+ * @param   dt      本周期时长(s)
+ * @note    等价于 Chassis_Move(c, 0, 0, 0, dt)：仍会走软刹车缓降，
+ *          停稳后由 Chassis_Move 内部切手刹锁死。
+ */
+void Chassis_Stop(Chassis_TypeDef *chassis, float dt)
+{
+    Chassis_Move(chassis, 0.0f, 0.0f, 0.0f, dt);
+}
+
+/**
  * @brief   Chassis_Move：底盘运动控制
  * @param   chassis  底盘结构体指针
  * @param   vx       前后线速度 m/s（前为正）
@@ -126,6 +182,7 @@ void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz, float 
     Chassis_Velocity vel;
     float wheel_vel[WHEEL_NUM];
 
+    if (chassis == NULL) { return; }
     if (dt <= 0.0f) { dt = 0.001f; }   /* 防御：避免软刹车缓降速率除零/异常 */
 
     vel.vx = vx;

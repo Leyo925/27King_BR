@@ -100,6 +100,7 @@ int main(void)
   MX_FDCAN2_Init();
   MX_USART2_UART_Init();
   MX_USART3_UART_Init();
+  MX_FDCAN1_Init();
   /* USER CODE BEGIN 2 */
 
   /* USER CODE END 2 */

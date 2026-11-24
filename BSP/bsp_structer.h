@@ -1,7 +1,7 @@
 #ifndef __BSP_STRUCTER_H
 #define __BSP_STRUCTER_H
-#include "main.h"
-#include "fdcan.h"
+#include <stdint.h>
+#include "bsp_can.h"   /* bsp_can_bus_t：VESC 只认总线编号，不碰 FDCAN 句柄 */
 
 /*
 *********************************************************************
@@ -12,7 +12,7 @@ VESC 电调的结构体定义
 
 /**
  * @brief VESC 接收数据（运行状态）
- * @note  存放 VESC 通过 CAN 上报的反馈，由 VESC_Rx_Handler() 解析填充。
+ * @note  存放 VESC 通过 CAN 上报的反馈，由 bsp_vesc_can.c 的接收回调解析填充。
  *        - ERpm/Rpm/Duty/Total_Current 来自状态报文 CAN_PACKET_STATUS(9)
  *        - PID_Position_Now/Total_Position/Cnt 来自状态报文 CAN_PACKET_STATUS_4(16)
  */
@@ -31,10 +31,11 @@ typedef struct
 /**
  * @brief VESC 基础参数（CAN 总线和电机 ID）
  * @note  初始化时由 VESC_Motor_Struct_Init() 填充，之后只读。
+ *        只保存总线编号，不保存 HAL 句柄 —— 换 CAN 外设时不用改上层代码。
  */
 typedef struct
 {
-	FDCAN_HandleTypeDef *hcan;  // 关联的 FDCAN 外设句柄（&hfdcan2）
+	bsp_can_bus_t bus;          // 关联的 CAN 总线编号（BSP_CAN_BUS_1 / BSP_CAN_BUS_2）
 	uint16_t ID;                // 电机的 CAN 通信 ID（唯一标识，用于收发匹配）
 } VESC_Basic_Parameters;
 
@@ -51,9 +52,13 @@ typedef struct VESC_Motor
 	VESC_Basic_Parameters Basic_Parameters; // 基础参数（CAN 配置）
 
 	// 函数指针：电机控制接口（由初始化函数关联具体实现）
-	void (*SetCurrent)(struct VESC_Motor *motor, int32_t current);      // 设置电流（mA）
-	void (*SetRpm)(struct VESC_Motor *motor, int32_t rpm);              // 设置转速（RPM）
-	void (*SetHandbrake)(struct VESC_Motor *motor, int32_t current);    // 手刹锁死（mA，停稳防溜）
+	// 统一返回 SER_OK / SER_ERR_BUS，便于上层判断总线是否堵塞 / 未启动
+	int32_t (*SetDuty)        (struct VESC_Motor *motor, float duty);          // 占空比开环（-1.0 ~ 1.0）
+	int32_t (*SetCurrent)     (struct VESC_Motor *motor, int32_t current);     // 电流环（mA）
+	int32_t (*SetCurrentBrake)(struct VESC_Motor *motor, int32_t current);     // 制动电流（mA）
+	int32_t (*SetRpm)         (struct VESC_Motor *motor, int32_t rpm);         // 转速环（机械 RPM）
+	int32_t (*SetPos)         (struct VESC_Motor *motor, int32_t pos);         // 位置环（1e-6 度）
+	int32_t (*SetHandbrake)   (struct VESC_Motor *motor, int32_t current);     // 手刹锁死（mA，停稳防溜）
 } VESC_Motor;
 
 /* ==================== 时间结构体 ==================== */
@@ -64,9 +69,5 @@ typedef struct {
     uint32_t ms;  /* 毫秒（0~999） */
     uint32_t us;  /* 微秒（0~999） */
 } DWT_Time_t;
-
-
-
-
 
 #endif

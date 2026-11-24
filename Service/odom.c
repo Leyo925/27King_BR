@@ -1,5 +1,6 @@
 #include "odom.h"
 
+#include <stddef.h>   /* NULL */
 #include <math.h>
 
 /* --------------------------------------------------------------------------
@@ -38,17 +39,12 @@ void Odom_Update(Odom_t *o, float dt)
     float wheel_vel[WHEEL_NUM];
     Chassis_Velocity vel;
     float c, s;
-    int i;
 
     if ((o == NULL) || (o->chassis == NULL)) { return; }
     if (dt <= 0.0f) { dt = 0.001f; }
 
-    /* 电机转速 -> 轮线速度（Rpm 可正负，乘 dir 还原驱动方向） */
-    for (i = 0; i < WHEEL_NUM; i++)
-    {
-        wheel_vel[i] = Chassis_Rpm_To_WheelVel(o->chassis->motor[i]->RxData.Rpm)
-                       * (float)o->chassis->dir[i];
-    }
+    /* 电机转速 -> 轮线速度（内部含 dir 还原 + 未绑定电机保护） */
+    Chassis_GetWheelVel(o->chassis, wheel_vel);
 
     /* 正解：轮速 -> 车体速度 */
     Chassis_Speed_Compose(wheel_vel, &vel);

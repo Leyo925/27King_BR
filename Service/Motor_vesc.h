@@ -115,6 +115,16 @@ void Chassis_Speed_Decompose(const Chassis_Velocity *vel, float wheel_vel[WHEEL_
 /* 正运动学：四个轮子线速度 → 车体速度（用于里程计/调试） */
 void Chassis_Speed_Compose(const float wheel_vel[WHEEL_NUM], Chassis_Velocity *vel);
 
+/* 反馈：读四个电机 Rpm -> 轮子线速度(m/s)，已按安装方向 dir 还原；
+ * 未绑定的电机按 0 处理（不判空直接解引用会 HardFault） */
+void Chassis_GetWheelVel(const Chassis_TypeDef *chassis, float wheel_vel[WHEEL_NUM]);
+
+/* 反馈：轮速正解 -> 车体实际速度(vx/vy/wz)，里程计与调试观察共用 */
+void Chassis_GetFeedbackVelocity(const Chassis_TypeDef *chassis, Chassis_Velocity *vel);
+
+/* 停车：四轮目标 0（仍走软刹车缓降 + 停稳手刹，dt 传当前控制周期） */
+void Chassis_Stop(Chassis_TypeDef *chassis, float dt);
+
 /* 底盘运动：把车体速度分解并下发到四个电机（RPM 模式），需在控制循环中持续调用
  * @param  dt  本周期时长(s)，供软刹车缓降速率换算用（由控制循环实测传入） */
 void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz, float dt);

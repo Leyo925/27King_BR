@@ -1,41 +1,45 @@
+/*****************************************************************************
+ * bsp_vesc_can.c â€”â€” VESC ç”µè°ƒé©±åŠ¨ï¼ˆåªç®¡ VESC åè®®ï¼‰
+ *
+ * ä¸ bsp_can çš„åˆ†å·¥ï¼ˆè§£è€¦å…³é”®ï¼‰ï¼š
+ *   bsp_can   ï¼šFDCAN åŸè¯­ â€”â€” è¿‡æ»¤å™¨/å¯åŠ¨/å”¯ä¸€ HAL æ”¶å¸§å›è°ƒ/å‘é€ã€‚
+ *   æœ¬æ–‡ä»¶    ï¼šVESC è¯­ä¹‰ â€”â€” æ‰©å±• ID ç¼–ç ã€å¤§ç«¯æ•°æ®æ‰“åŒ…ã€çŠ¶æ€æŠ¥è§£åŒ…ã€
+ *               æŒ‰ã€Œæ€»çº¿å· + ç”µæœº IDã€åˆ†å‘åˆ° Vesc_Motor_U8[]ã€‚
+ *
+ *   å‘é€ï¼šBSP_CAN_SendExt(bus, (cmd<<8)|id, data8, 8)
+ *   æ¥æ”¶ï¼šæœ¬æ¨¡å—ã€è‡ªå·±ä¸æ³¨å†Œä¸­æ–­ã€‘ã€‚ä¸Šè¡Œç»Ÿä¸€ç”± can_routerï¼ˆser å±‚ï¼‰
+ *         æ³¨å†Œä¸º bsp_can çš„æ¥æ”¶è€…ï¼Œå†æŠŠå¸§äº¤ç»™ VESC_Motor_RxDispatch()ï¼Œ
+ *         ç”±å®ƒæŒ‰æ‰©å±• ID æ‰¾åˆ°ç”µæœºå¥æŸ„åè°ƒç”¨ VESC_Motor_OnCanRx() è§£æã€‚
+ *         åˆå§‹åŒ–é¡ºåºï¼šBSP_CAN_Init(bus) -> VESC_Motor_Struct_Init(...)
+ *                     -> VESC_CAN_Router_Init(bus) + CAN_Router_VESC(...)
+ *
+ * å› æ­¤ï¼š
+ *   Â· ä¸ä¼šä¸ C610 é‡å¤å®ç° HAL_FDCAN_RxFifo0Callbackï¼ˆé‚£æ˜¯å…¨å±€ç¬¦å·ï¼Œåªèƒ½ä¸€ä»½ï¼‰ï¼›
+ *   Â· ä¸ä¼šå‡ºç°ä¸¤ä¸ªæ¨¡å—äº’ç›¸ GetRxMessage æŠ¢å¸§å¯¼è‡´ä¸¢åé¦ˆï¼›
+ *   Â· VESC åªè®¤æ‰©å±•å¸§ï¼ŒC610 çš„æ ‡å‡†å¸§åœ¨ can_router é‚£ä¸€å±‚å°±è¢«è¿‡æ»¤æ‰ã€‚
+ *
+ * å•ä½çº¦å®šè§ bsp_vesc_can.h é¡¶éƒ¨æ³¨é‡Šï¼ˆä¸€å¾‹"å…¥å‚ mAï¼Œç¼–ç ä¸€æ¬¡"ï¼Œç¦æ­¢å† Ã—1000ï¼‰ã€‚
+ *****************************************************************************/
 #include "bsp_vesc_can.h"
 
-/************************************************************************************************************************************************
-VESC µçµ÷Çı¶¯£¨FDCAN °æ£©
-Ê¹ÓÃ²½Öè£º
-1. ¶¨Òåµç»ú£¨¿É¶¨ÒåÔÚÈ«¾Ö£©£º
-       VESC_Motor motor1;
-       VESC_Motor_Struct_Init(&motor1, &hfdcan2, 10);   // °ó¶¨ FDCAN2 ºÍµç»ú ID
-
-2. CAN ½ÓÊÕ³õÊ¼»¯£¨ÔÚ MX_FDCAN2_Init() Ö®ºóµ÷ÓÃÒ»´Î£©£º
-       VESC_Can_Init(&hfdcan2);
-
-3. ¿ØÖÆ£¨ĞèÒªÔÚÈÎÎñ/Ö÷Ñ­»·ÖĞ³ÖĞø·¢ËÍ£©£º
-       motor1.SetRpm(&motor1, 1000);        // ÉèÖÃ×ªËÙ 1000 RPM
-       Vesc_Motor_U8[1].SetRpm(&Vesc_Motor_U8[1], 1000); // Í¨¹ıÊı×é·ÃÎÊ
-
-4. ½ÓÊÕ½âÎö£º±¾ÎÄ¼şÒÑÊµÏÖ HAL_FDCAN_RxFifo0Callback()£¬ÖĞ¶Ï´¥·¢ºó×Ô¶¯½âÎöµ½¶ÔÓ¦µç»úµÄ RxData ÖĞ¡£
-   ¶Á·´À¡£ºmotor1.RxData.Rpm / .Total_Current / .Duty
-
-×¢Òâ£º
-- VESC ²»Ó¦Óë´ó½®µç»úÊ¹ÓÃÍ¬Ò»Ìõ CAN Ïß¡£
-- ¼«¶ÔÊı VESC_PAIRS_OF_POLES ĞèÒª°´Êµ¼Êµç»úĞŞ¸Ä¡£
-************************************************************************************************************************************************/
+#include <stddef.h>   /* NULL */
 
 /*
- * 4 ¸öµçµ÷µÄµç»úÊı×é£¬Ë÷Òı 1~4£¨Ë÷Òı 0 ±£Áô²»ÓÃ£©
+ * 4 ä¸ªç”µè°ƒçš„ç”µæœºæ•°ç»„ï¼Œç´¢å¼• 1~4ï¼ˆç´¢å¼• 0 ä¿ç•™ä¸ç”¨ï¼‰
  */
 VESC_Motor Vesc_Motor_U8[5];
 
 /*
- * ·¢ËÍµ÷ÊÔ¼ÆÊı£¨¹©µ÷ÊÔÆ÷ Watch ´°¿Ú¹Û²ì£¬Ë÷Òı 1~4 ¶ÔÓ¦µç»ú FL/FR/RL/RR£©
+ * å‘é€è°ƒè¯•è®¡æ•°ï¼ˆä¾›è°ƒè¯•å™¨ Watch çª—å£è§‚å¯Ÿï¼Œç´¢å¼• 1~4 å¯¹åº”ç”µæœº FL/FR/RL/RRï¼‰
  */
-volatile uint32_t vesc_tx_ok_cnt[5]    = {0};   /* ¸÷µç»ú·¢ËÍ³É¹¦´ÎÊı */
-volatile uint32_t vesc_tx_fail_cnt[5]  = {0};   /* ¸÷µç»ú·¢ËÍÊ§°Ü´ÎÊı */
-volatile uint32_t vesc_tx_fail_code[5] = {0};   /* ¸÷µç»ú×î½üÒ»´ÎÊ§°ÜµÄ´íÎóÂë£¨HAL_StatusTypeDef£© */
+volatile uint32_t vesc_tx_ok_cnt[5]    = {0};   /* å„ç”µæœºå‘é€æˆåŠŸæ¬¡æ•° */
+volatile uint32_t vesc_tx_fail_cnt[5]  = {0};   /* å„ç”µæœºå‘é€å¤±è´¥æ¬¡æ•° */
+volatile uint32_t vesc_tx_fail_code[5] = {0};   /* å„ç”µæœºæœ€è¿‘ä¸€æ¬¡å¤±è´¥çš„é”™è¯¯ç ï¼ˆSER_ERR_*ï¼‰ */
+
+/*************************** ç¼–è§£ç ï¼ˆVESC ç§æœ‰ï¼‰ ***************************/
 
 /*
- * ´ó¶ËĞò int32 ½âÂë
+ * å¤§ç«¯åº int32 è§£ç 
  */
 static int32_t vesc_decode_int32(const uint8_t *buf)
 {
@@ -45,7 +49,7 @@ static int32_t vesc_decode_int32(const uint8_t *buf)
 }
 
 /*
- * ´ó¶ËĞò int16 ½âÂë
+ * å¤§ç«¯åº int16 è§£ç 
  */
 static int16_t vesc_decode_int16(const uint8_t *buf)
 {
@@ -53,114 +57,195 @@ static int16_t vesc_decode_int16(const uint8_t *buf)
 }
 
 /*
- * Í¨ÓÃ·¢ËÍº¯Êı£º¹¹Ôì VESC CAN Ö¡²¢·¢ËÍ
- * @return HAL_OK ±íÊ¾³É¹¦Ğ´Èë TxFIFO£¬ÆäËûÖµ±íÊ¾·¢ËÍÊ§°Ü
+ * æ„é€  VESC æ‰©å±• IDï¼ˆcmd<<8 | ç”µæœºIDï¼‰å¹¶ä»¥å¤§ç«¯ 32 ä½å‘é€
+ * @return SER_OK è¡¨ç¤ºæˆåŠŸå†™å…¥ TxFIFOï¼ŒSER_ERR_BUS è¡¨ç¤ºå‘é€å¤±è´¥
  */
-static HAL_StatusTypeDef vesc_send(FDCAN_HandleTypeDef *hcan, uint16_t id, uint16_t cmd, int32_t value)
+static int32_t vesc_send(bsp_can_bus_t bus, uint16_t id, uint16_t cmd, int32_t value)
 {
-	FDCAN_TxHeaderTypeDef tx_header = {0};
-	uint8_t data[8] = {0};
+	uint8_t  data[8] = {0};
+	uint32_t ext_id;
 
-	/* ¹¹ÔìÀ©Õ¹ ID£¨VESC CAN Ğ­ÒéÎ»²¼¾Ö£¬29 Î»£©£º
-	 *   bit[7:0]   = µç»ú ID
-	 *   bit[15:8]  = Ö¸ÁîÀàĞÍ£¨Èç CAN_PACKET_SET_RPM£©
-	 *   bit[28:16] = ±£Áô£¨ºãÎª 0£©
-	 */
-	tx_header.Identifier  = ((uint32_t)cmd << 8) | (uint32_t)id;
-	tx_header.IdType      = FDCAN_EXTENDED_ID;   // À©Õ¹Ö¡
-	tx_header.TxFrameType = FDCAN_DATA_FRAME;    // Êı¾İÖ¡
-	tx_header.DataLength  = FDCAN_DLC_BYTES_8;   // 8 ×Ö½Ú
-	tx_header.FDFormat    = FDCAN_CLASSIC_CAN;   // ¾­µä CAN ¸ñÊ½
+	ext_id = ((uint32_t)cmd << 8) | (uint32_t)id;
 
-	// ´ó¶ËĞòÌî³ä£¨¸ß×Ö½ÚÔÚÇ°£©
 	data[0] = (uint8_t)((value >> 24) & 0xFF);
 	data[1] = (uint8_t)((value >> 16) & 0xFF);
 	data[2] = (uint8_t)((value >> 8)  & 0xFF);
 	data[3] = (uint8_t)(value & 0xFF);
 
-	return HAL_FDCAN_AddMessageToTxFifoQ(hcan, &tx_header, data);
+	return BSP_CAN_SendExt(bus, ext_id, data, 8u);
+}
+
+/*************************** æ¥æ”¶è§£æï¼ˆä¸­æ–­ä¸Šä¸‹æ–‡ï¼‰ ***************************/
+
+/**
+ * @brief   VESC_Motor_OnCanRxï¼šæŠŠä¸€å¸§ VESC åé¦ˆå†™å…¥æŒ‡å®šç”µæœºå¥æŸ„
+ * @param   m       ç›®æ ‡ç”µæœº
+ * @param   ext_id  29 ä½æ‰©å±• IDï¼ˆcmd<<8 | motor_idï¼‰
+ * @param   data    æ•°æ®åŒº
+ * @param   len     å®æµ‹é•¿åº¦ï¼ˆVESC åé¦ˆå›ºå®š 8ï¼‰
+ * @return  SER_OK / SER_ERR_PARAM / SER_ERR_NOENTï¼ˆID ä¸åŒ¹é…æˆ–éåé¦ˆæŠ¥æ–‡ï¼‰
+ * @note    ä¸­æ–­ä¸Šä¸‹æ–‡ï¼šåªåšè§£æï¼Œä¸æ‰“å° / ä¸å»¶æ—¶ / ä¸è°ƒ OS APIã€‚
+ */
+int32_t VESC_Motor_OnCanRx(VESC_Motor *m, uint32_t ext_id,
+                           const uint8_t *data, uint8_t len)
+{
+	uint8_t ctrl_id;
+	uint8_t packet;
+
+	if ((m == NULL) || (data == NULL) || (len < 8u)) { return SER_ERR_PARAM; }
+
+	ctrl_id = (uint8_t)(ext_id & 0xFFu);          /* bit7~0  ï¼šç”µè°ƒ ID  */
+	packet  = (uint8_t)((ext_id >> 8) & 0xFFu);   /* bit15~8 ï¼šæŒ‡ä»¤æšä¸¾ */
+
+	if (ctrl_id != (uint8_t)m->Basic_Parameters.ID) { return SER_ERR_NOENT; }
+
+	switch (packet)
+	{
+		case CAN_PACKET_STATUS:   /* è½¬é€Ÿ / ç”µæµ / å ç©ºæ¯” */
+		{
+			/* æ•°æ®å¸ƒå±€ï¼ˆVESC COMM_GET_VALUESï¼Œå¤§ç«¯åºï¼‰ï¼š
+			 *  data[0..3] : ç”µè½¬é€Ÿ ERPMï¼ˆint32ï¼Œå¯ç›´æ¥ä¸ºè´Ÿï¼‰
+			 *  data[4..5] : æ€»ç”µæµï¼ˆint16ï¼ŒåŸå§‹å€¼ Ã—10ï¼Œé™¤ä»¥ 10 å¾— Aï¼‰
+			 *  data[6..7] : å ç©ºæ¯”ï¼ˆint16ï¼ŒåŸå§‹å€¼ Ã—1000ï¼Œé™¤ä»¥ 1000 å¾— -1~1ï¼‰
+			 */
+			m->RxData.ERpm = (float)vesc_decode_int32(&data[0]);            // ç”µè½¬é€Ÿï¼ˆERPMï¼‰
+			m->RxData.Rpm  = m->RxData.ERpm / VESC_PAIRS_OF_POLES;          // æœºæ¢°è½¬é€Ÿ = ç”µè½¬é€Ÿ / æå¯¹æ•°
+			m->RxData.Total_Current = vesc_decode_int16(&data[4]) / 10.0f;  // æ€»ç”µæµï¼ˆAï¼‰
+			m->RxData.Duty = vesc_decode_int16(&data[6]) / 1000.0f;         // å ç©ºæ¯”ï¼ˆ-1 ~ 1ï¼‰
+			break;
+		}
+		case CAN_PACKET_STATUS_2:  /* å®‰æ—¶æ¶ˆè€— / å›æ”¶ï¼šæš‚ä¸è§£æ */
+		case CAN_PACKET_STATUS_3:  /* ç“¦æ—¶æ¶ˆè€— / å›æ”¶ï¼šæš‚ä¸è§£æ */
+		case CAN_PACKET_STATUS_5:  /* ç”µå‹ / é‡Œç¨‹è®¡ï¼šæš‚ä¸è§£æ */
+			break;
+
+		case CAN_PACKET_STATUS_4:  /* PID ä½ç½®ï¼ˆæ¸©åº¦ / è¾“å…¥ç”µæµæš‚ä¸è§£æï¼‰ */
+		{
+			/* æ•°æ®å¸ƒå±€ï¼ˆå¤§ç«¯åºï¼‰ï¼š
+			 *  data[0..1] : MOSFET æ¸©åº¦ï¼ˆåŸå§‹å€¼ Ã—10ï¼Œ0.1â„ƒï¼‰
+			 *  data[2..3] : ç”µæœºæ¸©åº¦ï¼ˆåŸå§‹å€¼ Ã—10ï¼Œ0.1â„ƒï¼‰
+			 *  data[4..5] : è¾“å…¥ç”µæµï¼ˆåŸå§‹å€¼ Ã—10ï¼Œ0.1Aï¼‰
+			 *  data[6..7] : PID ä½ç½®ï¼ˆåŸå§‹å€¼ Ã—50ï¼Œå³è§’åº¦Ã—50ï¼Œé™¤ä»¥ 50 å¾—åº¦ï¼‰
+			 */
+			// å…ˆä¿å­˜ä¸Šä¸€æ¬¡ä½ç½®ï¼Œç”¨äºè·¨é›¶åˆ¤æ–­
+			m->RxData.PID_Position_Last = m->RxData.PID_Position_Now;
+			// è§£æå½“å‰ PID ä½ç½®ï¼ˆÂ°ï¼‰
+			m->RxData.PID_Position_Now  = vesc_decode_int16(&data[6]) / 50.0f;
+
+			/* å¤„ç† 360Â° è·¨é›¶ï¼Œç´¯è®¡åœˆæ•°ï¼š
+			 * ä½ç½®ä» >180 è·³åˆ° <-180ï¼ˆå¦‚ 270Â°â†’90Â°ï¼‰è§†ä¸ºæ­£è½¬ä¸€åœˆï¼›åä¹‹åè½¬ä¸€åœˆ */
+			if (m->RxData.PID_Position_Now - m->RxData.PID_Position_Last < -180.0f)
+			{
+				m->RxData.Cnt++;       // æ­£å‘è·¨é›¶ï¼Œåœˆæ•° +1
+			}
+			else if (m->RxData.PID_Position_Now - m->RxData.PID_Position_Last > 180.0f)
+			{
+				m->RxData.Cnt--;       // åå‘è·¨é›¶ï¼Œåœˆæ•° -1
+			}
+			// ç´¯è®¡æ€»è§’åº¦ = åœˆæ•° Ã— 360Â° + å½“å‰è§’åº¦
+			m->RxData.Total_Position = m->RxData.Cnt * 360.0f + m->RxData.PID_Position_Now;
+			break;
+		}
+
+		default:
+			/* ä¸æ˜¯åé¦ˆæŠ¥æ–‡ï¼ˆä¹Ÿå¯èƒ½æ˜¯æœ¬æœºåˆšå‘å‡ºçš„æŒ‡ä»¤è¢«å›ç¯æ”¶åˆ°ï¼‰ï¼Œå¿½ç•¥ */
+			return SER_ERR_NOENT;
+	}
+
+	return SER_OK;
 }
 
 /**
- * @brief   VESC_Can_Init£ºÅäÖÃ½ÓÊÕÂË²¨²¢Æô¶¯ FDCAN ½ÓÊÕ
- * @param   hcan: FDCAN ÍâÉè¾ä±ú£¨&hfdcan2£©
+ * @brief   VESC_Motor_RxDispatchï¼šåœ¨ä¸€ç»„ç”µæœºé‡ŒæŒ‰æ‰©å±• ID æ‰¾ç›®æ ‡å¹¶è§£æ
+ * @note    ç”¨äºå¤šç”µæœºç»„ / è‡ªæµ‹ï¼›æ­£å¸¸æµç¨‹èµ°å†…éƒ¨ vesc_rx_cbï¼ˆæŒ‰æ€»çº¿+ID æŸ¥è¡¨ï¼‰ã€‚
  */
-void VESC_Can_Init(FDCAN_HandleTypeDef *hcan)
+int32_t VESC_Motor_RxDispatch(VESC_Motor *motors, uint8_t count, uint32_t ext_id,
+                              const uint8_t *data, uint8_t len)
 {
-	FDCAN_FilterTypeDef filter = {0};
+	uint8_t ctrl_id;
+	uint8_t i;
 
-	// ÅäÖÃÀ©Õ¹Ö¡ÂË²¨£º½ÓÊÜËùÓĞÀ©Õ¹Ö¡£¨mask=0 ±íÊ¾ËùÓĞÎ»²»¹ØĞÄ£©
-	filter.IdType       = FDCAN_EXTENDED_ID;
-	filter.FilterIndex  = 0;
-	filter.FilterType   = FDCAN_FILTER_MASK;
-	filter.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
-	filter.FilterID1    = 0;
-	filter.FilterID2    = 0;
-	HAL_FDCAN_ConfigFilter(hcan, &filter);
+	if ((motors == NULL) || (data == NULL) || (len < 8u)) { return SER_ERR_PARAM; }
 
-	// Ê¹ÄÜ FIFO0 ĞÂÏûÏ¢ÖĞ¶Ï
-	HAL_FDCAN_ActivateNotification(hcan, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
-
-	// Ê¹ÄÜ BusOff ÖĞ¶Ï£º×ÜÏß´íÎóÊ±×Ô¶¯»Ö¸´£¨¼û HAL_FDCAN_ErrorStatusCallback£©
-	HAL_FDCAN_ActivateNotification(hcan, FDCAN_IT_BUS_OFF, 0);
-
-	// Æô¶¯ FDCAN
-	HAL_FDCAN_Start(hcan);
+	ctrl_id = (uint8_t)(ext_id & 0xFFu);
+	for (i = 0u; i < count; i++)
+	{
+		if ((uint8_t)motors[i].Basic_Parameters.ID == ctrl_id)
+		{
+			return VESC_Motor_OnCanRx(&motors[i], ext_id, data, len);
+		}
+	}
+	return SER_ERR_NOENT;   /* æ²¡æœ‰åŒ¹é…çš„ç”µè°ƒ ID */
 }
 
-/**
- * @brief   VESC_Motor_Struct_Init£ºµç»ú½á¹¹Ìå³õÊ¼»¯
- * @param   vesc_motor: Ä¿±êµç»ú½á¹¹ÌåÖ¸Õë
- * @param   hcan: °ó¶¨µÄ FDCAN ÍâÉè¾ä±ú
- * @param   id: µç»ú CAN Í¨ĞÅ ID
- */
-void VESC_Motor_Struct_Init(VESC_Motor *vesc_motor, FDCAN_HandleTypeDef *hcan, uint16_t id)
-{
-	vesc_motor->Basic_Parameters.hcan = hcan;
-	vesc_motor->Basic_Parameters.ID   = id;
+/*************************** åˆå§‹åŒ– ***************************/
 
-	// ¹ØÁª¿ØÖÆº¯ÊıÖ¸Õë
+/**
+ * @brief   VESC_Motor_Struct_Initï¼šç”µæœºç»“æ„ä½“åˆå§‹åŒ–
+ * @param   vesc_motor: ç›®æ ‡ç”µæœºç»“æ„ä½“æŒ‡é’ˆ
+ * @param   bus: ç»‘å®šçš„ CAN æ€»çº¿ç¼–å·
+ * @param   id: ç”µæœº CAN é€šä¿¡ ID
+ */
+void VESC_Motor_Struct_Init(VESC_Motor *vesc_motor, bsp_can_bus_t bus, uint16_t id)
+{
+	if (vesc_motor == NULL) { return; }
+
+	vesc_motor->Basic_Parameters.bus = bus;
+	vesc_motor->Basic_Parameters.ID  = id;
+
+	// å…³è”æ§åˆ¶å‡½æ•°æŒ‡é’ˆ
+	vesc_motor->SetDuty         = VESC_Set_Duty_Struct;
 	vesc_motor->SetCurrent      = VESC_Set_Current_Struct;
+	vesc_motor->SetCurrentBrake = VESC_Set_Current_Brake_Struct;
 	vesc_motor->SetRpm          = VESC_Set_Rpm_Struct;
+	vesc_motor->SetPos          = VESC_Set_Pos_Struct;
 	vesc_motor->SetHandbrake    = VESC_Set_Handbrake_Struct;
 }
 
 /**
- * @brief   VESC_Motors_Init£ºÒ»¼ü³õÊ¼»¯ 4 ¸öµç»úµ½Êı×é
- * @param   hcan: °ó¶¨µÄ FDCAN ÍâÉè¾ä±ú£¨&hfdcan2£©
- * @note    Êı×éË÷Òı 1~4 ¶ÔÓ¦ÂÖ×ÓÎ»ÖÃ FL/FR/RL/RR£¬ID À´×Ô bsp_vesc_can.h ºê¶¨Òå£º
- *            Ë÷Òı 1 = Ç°×ó FL£¨ID 103£©
- *            Ë÷Òı 2 = Ç°ÓÒ FR£¨ID 91£©
- *            Ë÷Òı 3 = ºó×ó RL£¨ID 121£©
- *            Ë÷Òı 4 = ºóÓÒ RR£¨ID 80£©
- *          µ÷ÓÃÇ°ĞèÏÈ VESC_Can_Init(hcan) Íê³É½ÓÊÕÅäÖÃ¡£
+ * @brief   VESC_Motors_Initï¼šä¸€é”®åˆå§‹åŒ– 4 ä¸ªç”µæœºåˆ°æ•°ç»„
+ * @param   bus: ç»‘å®šçš„ CAN æ€»çº¿ç¼–å·
+ * @note    æ•°ç»„ç´¢å¼• 1~4 å¯¹åº”è½®å­ä½ç½® FL/FR/RL/RRï¼ŒID æ¥è‡ª bsp_vesc_can.h å®å®šä¹‰ï¼š
+ *            ç´¢å¼• 1 = å‰å·¦ FLï¼ˆID 121ï¼‰
+ *            ç´¢å¼• 2 = å‰å³ FRï¼ˆID 91ï¼‰
+ *            ç´¢å¼• 3 = åå·¦ RLï¼ˆID 80ï¼‰
+ *            ç´¢å¼• 4 = åå³ RRï¼ˆID 103ï¼‰
+ *          è°ƒç”¨å‰éœ€å…ˆ VESC_Can_Init(bus) å®Œæˆæ¥æ”¶æ³¨å†Œã€‚
  */
-void VESC_Motors_Init(FDCAN_HandleTypeDef *hcan)
+void VESC_Motors_Init(bsp_can_bus_t bus)
 {
-	VESC_Motor_Struct_Init(&Vesc_Motor_U8[1], hcan, VESC_ID_FL);  // Ç°×ó
-	VESC_Motor_Struct_Init(&Vesc_Motor_U8[2], hcan, VESC_ID_FR);  // Ç°ÓÒ
-	VESC_Motor_Struct_Init(&Vesc_Motor_U8[3], hcan, VESC_ID_RL);  // ºó×ó
-	VESC_Motor_Struct_Init(&Vesc_Motor_U8[4], hcan, VESC_ID_RR);  // ºóÓÒ
+	VESC_Motor_Struct_Init(&Vesc_Motor_U8[1], bus, VESC_ID_FL);  // å‰å·¦
+	VESC_Motor_Struct_Init(&Vesc_Motor_U8[2], bus, VESC_ID_FR);  // å‰å³
+	VESC_Motor_Struct_Init(&Vesc_Motor_U8[3], bus, VESC_ID_RL);  // åå·¦
+	VESC_Motor_Struct_Init(&Vesc_Motor_U8[4], bus, VESC_ID_RR);  // åå³
 }
 
+/*************************** æ§åˆ¶ ***************************/
 
 /**
- * @brief   VESC_Set_Rpm_Struct£ºÉèÖÃ×ªËÙ£¨½á¹¹Ìå·â×°£©
- * @param   vesc_motor: Ä¿±êµç»ú½á¹¹ÌåÖ¸Õë
- * @param   rpm: Ä¿±ê»úĞµ×ªËÙ£¨RPM£©£¬ÄÚ²¿×ª»»Îªµç½ÇËÙ¶È
+ * @brief   VESC_Set_Rpm_Structï¼šè®¾ç½®è½¬é€Ÿï¼ˆç»“æ„ä½“å°è£…ï¼‰
+ * @param   vesc_motor: ç›®æ ‡ç”µæœºç»“æ„ä½“æŒ‡é’ˆ
+ * @param   rpm: ç›®æ ‡æœºæ¢°è½¬é€Ÿï¼ˆRPMï¼‰ï¼Œå†…éƒ¨è½¬æ¢ä¸ºç”µè§’é€Ÿåº¦
+ * @return  SER_OK / SER_ERR_PARAM / SER_ERR_BUS
  */
-void VESC_Set_Rpm_Struct(VESC_Motor *vesc_motor, int32_t rpm)
+int32_t VESC_Set_Rpm_Struct(VESC_Motor *vesc_motor, int32_t rpm)
 {
-	int32_t erpm = rpm * VESC_PAIRS_OF_POLES;
-	HAL_StatusTypeDef st = vesc_send(vesc_motor->Basic_Parameters.hcan,
-	                                 vesc_motor->Basic_Parameters.ID,
-	                                 CAN_PACKET_SET_RPM, erpm);
+	int32_t erpm;
+	int32_t st;
+	int idx;
 
-	/* °´µç»ú¼ÇÂ¼·¢ËÍ½á¹û£¬±ãÓÚµ÷ÊÔÆ÷¹Û²ì */
-	int idx = (int)(vesc_motor - &Vesc_Motor_U8[0]);
+	if (vesc_motor == NULL) { return SER_ERR_PARAM; }
+
+	erpm = rpm * VESC_PAIRS_OF_POLES;
+	st   = vesc_send(vesc_motor->Basic_Parameters.bus,
+	                 vesc_motor->Basic_Parameters.ID,
+	                 CAN_PACKET_SET_RPM, erpm);
+
+	/* æŒ‰ç”µæœºè®°å½•å‘é€ç»“æœï¼Œä¾¿äºè°ƒè¯•å™¨è§‚å¯Ÿ */
+	idx = (int)(vesc_motor - &Vesc_Motor_U8[0]);
 	if (idx >= 1 && idx <= 4)
 	{
-		if (st == HAL_OK)
+		if (st == SER_OK)
 		{
 			vesc_tx_ok_cnt[idx]++;
 		}
@@ -170,152 +255,91 @@ void VESC_Set_Rpm_Struct(VESC_Motor *vesc_motor, int32_t rpm)
 			vesc_tx_fail_code[idx] = (uint32_t)st;
 		}
 	}
-}
-
-///**
-// * @brief   vesc_set_rpm£ºÉèÖÃ×ªËÙ£¨µ×²ãº¯Êı£¬ÊÖ¶¯´«Èë CAN ºÍ ID£©
-// */
-//void vesc_set_rpm(FDCAN_HandleTypeDef *hcan, uint8_t id, int32_t rpm)
-//{
-//	int32_t erpm = rpm * VESC_PAIRS_OF_POLES;
-//	vesc_send(hcan, id, CAN_PACKET_SET_RPM, erpm);
-//}
-
-/**
- * @brief   VESC_Set_Current_Struct£ºÉèÖÃµçÁ÷£¨½á¹¹Ìå·â×°£©
- * @param   vesc_motor: Ä¿±êµç»ú½á¹¹ÌåÖ¸Õë
- * @param   current: Ä¿±êµçÁ÷£¨mA£©£¬VESC ÄÚ²¿×öµçÁ÷±Õ»·
- */
-void VESC_Set_Current_Struct(VESC_Motor *vesc_motor, int32_t current)
-{
-	/* VESC CAN Ğ­Òé COMM_SET_CURRENT µÄµ¥Î»¼´ mA£¬Ö±½Ó·¢ËÍ£¬²»ÔÙ»»Ëã */
-	vesc_send(vesc_motor->Basic_Parameters.hcan,
-	          vesc_motor->Basic_Parameters.ID,
-	          CAN_PACKET_SET_CURRENT, current);
+	return st;
 }
 
 /**
- * @brief   ÉèÖÃÊÖÉ²µçÁ÷£¨COMM_SET_HANDBRAKE£©£¬ÓÃÓÚÍ£ÎÈºóËøËÀ·ÀÁï
- * @param   vesc_motor µç»ú½á¹¹ÌåÖ¸Õë
- * @param   current    ÊÖÉ²µçÁ÷£¨mA£©£¬¹Ì¶¨µçÁ÷ËøËÀµç»ú
+ * @brief   VESC_Set_Duty_Structï¼šå ç©ºæ¯”å¼€ç¯æ§åˆ¶
+ * @param   duty  -1.0 ~ 1.0ï¼Œå†…éƒ¨ Ã—100000 ç¼–ç ï¼ˆVESC å›ºä»¶çº¦å®šï¼‰
+ * @note    åªå»ºè®®åœ¨è°ƒè¯• / å‚æ•°è¾¨è¯†æ—¶ä½¿ç”¨ï¼Œæ­£å¸¸åº•ç›˜æ§åˆ¶èµ° SetRpmã€‚
  */
-void VESC_Set_Handbrake_Struct(VESC_Motor *vesc_motor, int32_t current)
+int32_t VESC_Set_Duty_Struct(VESC_Motor *vesc_motor, float duty)
 {
-	vesc_send(vesc_motor->Basic_Parameters.hcan,
-	          vesc_motor->Basic_Parameters.ID,
-	          CAN_PACKET_SET_CURRENT_HANDBRAKE, current);
+	if (vesc_motor == NULL) { return SER_ERR_PARAM; }
+
+	if (duty >  1.0f) { duty =  1.0f; }
+	if (duty < -1.0f) { duty = -1.0f; }
+
+	return vesc_send(vesc_motor->Basic_Parameters.bus,
+	                 vesc_motor->Basic_Parameters.ID,
+	                 CAN_PACKET_SET_DUTY, (int32_t)(duty * 100000.0f));
 }
 
 /**
- * @brief   VESC_Rx_Handler£º½âÎöÒ»Ö¡ VESC ·´À¡Êı¾İ²¢·Ö·¢µ½¶ÔÓ¦µç»ú
- * @note    ÓÉ CAN ½ÓÊÕ¾ä±ú£¨ÉÏ²ã FDCAN_Rx_Dispatch£©µ÷ÓÃ£¬Ã¿µ÷ÓÃÒ»´Î¶ÁÈ¡²¢½âÎöÒ»Ö¡¡£
- * @param   hcan: FDCAN ÍâÉè¾ä±ú
+ * @brief   VESC_Set_Current_Structï¼šè®¾ç½®ç”µæµï¼ˆç»“æ„ä½“å°è£…ï¼‰
+ * @param   current: ç›®æ ‡ç”µæµï¼ˆmAï¼‰ï¼ŒVESC å†…éƒ¨åšç”µæµé—­ç¯
+ * @note    VESC CAN åè®® COMM_SET_CURRENT çš„å•ä½å³ mAï¼Œç›´æ¥å‘é€ï¼Œä¸è¦å† Ã—1000ã€‚
  */
-void VESC_Rx_Handler(FDCAN_HandleTypeDef *hcan)
+int32_t VESC_Set_Current_Struct(VESC_Motor *vesc_motor, int32_t current)
 {
-	FDCAN_RxHeaderTypeDef rx_header = {0};
-	uint8_t rx_data[8] = {0};
-	uint8_t id, cmd;
-	VESC_Motor *motor = NULL;
-	int i;
+	if (vesc_motor == NULL) { return SER_ERR_PARAM; }
 
-	// ´Ó FIFO0 ¶ÁÈ¡Ò»Ö¡
-	if (HAL_FDCAN_GetRxMessage(hcan, FDCAN_RX_FIFO0, &rx_header, rx_data) != HAL_OK)
-	{
-		return;
-	}
-
-	/* ½âÎöÀ©Õ¹ ID Î»²¼¾Ö£¨Óë·¢ËÍ¶ËÒ»ÖÂ£©£º
-	 *   bit[7:0]  = µç»ú ID£¨µÍ 8 Î»£©
-	 *   bit[15:8] = Ö¸ÁîÀàĞÍ£¨¸ß 8 Î»£©
-	 */
-	id  = (uint8_t)(rx_header.Identifier & 0xFF);          // È¡³öµç»ú ID
-	cmd = (uint8_t)((rx_header.Identifier >> 8) & 0xFF);   // È¡³öÖ¸ÁîÀàĞÍ
-
-	// ¸ù¾İ CAN ¾ä±úºÍ ID ÕÒµ½¶ÔÓ¦µç»ú
-	for (i = 1; i <= 4; i++)
-	{
-		if (Vesc_Motor_U8[i].Basic_Parameters.hcan == hcan &&
-		    Vesc_Motor_U8[i].Basic_Parameters.ID == id)
-		{
-			motor = &Vesc_Motor_U8[i];
-			break;
-		}
-	}
-	if (motor == NULL)
-	{
-		return;
-	}
-
-	// °´Ö¸Áî½â°ü
-	switch (cmd)
-	{
-		case CAN_PACKET_STATUS:   // ×´Ì¬±¨ÎÄ£º×ªËÙ / µçÁ÷ / Õ¼¿Õ±È
-		{
-			/* Êı¾İ²¼¾Ö£¨VESC COMM_GET_VALUES£¬´ó¶ËĞò£©£º
-			 *  rx_data[0..3] : µç×ªËÙ ERPM£¨int32£¬¿ÉÖ±½ÓÎª¸º£©
-			 *  rx_data[4..5] : ×ÜµçÁ÷£¨int16£¬Ô­Ê¼Öµ ¡Á10£¬³ıÒÔ 10 µÃ A£©
-			 *  rx_data[6..7] : Õ¼¿Õ±È£¨int16£¬Ô­Ê¼Öµ ¡Á1000£¬³ıÒÔ 1000 µÃ -1~1£©
-			 */
-			motor->RxData.ERpm = (float)vesc_decode_int32(&rx_data[0]);            // µç×ªËÙ£¨ERPM£©
-			motor->RxData.Rpm  = motor->RxData.ERpm / VESC_PAIRS_OF_POLES;         // »úĞµ×ªËÙ = µç×ªËÙ / ¼«¶ÔÊı
-			motor->RxData.Total_Current = vesc_decode_int16(&rx_data[4]) / 10.0f;  // ×ÜµçÁ÷£¨A£©
-			motor->RxData.Duty = vesc_decode_int16(&rx_data[6]) / 1000.0f;         // Õ¼¿Õ±È£¨-1 ~ 1£©
-			break;
-		}
-		case CAN_PACKET_STATUS_4: // ×´Ì¬±¨ÎÄ£ºPID Î»ÖÃ
-		{
-			/* Êı¾İ²¼¾Ö£¨´ó¶ËĞò£©£º
-			 *  rx_data[0..1] : MOSFET ÎÂ¶È£¨Ô­Ê¼Öµ ¡Á10£¬0.1¡æ£©
-			 *  rx_data[2..3] : µç»úÎÂ¶È£¨Ô­Ê¼Öµ ¡Á10£¬0.1¡æ£©
-			 *  rx_data[4..5] : ÊäÈëµçÁ÷£¨Ô­Ê¼Öµ ¡Á10£¬0.1A£©
-			 *  rx_data[6..7] : PID Î»ÖÃ£¨Ô­Ê¼Öµ ¡Á50£¬¼´½Ç¶È¡Á50£¬³ıÒÔ 50 µÃ¶È£©
-			 */
-			// ÏÈ±£´æÉÏÒ»´ÎÎ»ÖÃ£¬ÓÃÓÚ¿çÁãÅĞ¶Ï
-			motor->RxData.PID_Position_Last = motor->RxData.PID_Position_Now;
-			// ½âÎöµ±Ç° PID Î»ÖÃ£¨¡ã£©
-			motor->RxData.PID_Position_Now  = vesc_decode_int16(&rx_data[6]) / 50.0f;
-
-			/* ´¦Àí 360¡ã ¿çÁã£¬ÀÛ¼ÆÈ¦Êı£º
-			 * Î»ÖÃ´Ó >180 Ìøµ½ <-180£¨Èç 270¡ã¡ú90¡ã£©ÊÓÎªÕı×ªÒ»È¦£»·´Ö®·´×ªÒ»È¦ */
-			if (motor->RxData.PID_Position_Now - motor->RxData.PID_Position_Last < -180.0f)
-			{
-				motor->RxData.Cnt++;       // ÕıÏò¿çÁã£¬È¦Êı +1
-			}
-			else if (motor->RxData.PID_Position_Now - motor->RxData.PID_Position_Last > 180.0f)
-			{
-				motor->RxData.Cnt--;       // ·´Ïò¿çÁã£¬È¦Êı -1
-			}
-			// ÀÛ¼Æ×Ü½Ç¶È = È¦Êı ¡Á 360¡ã + µ±Ç°½Ç¶È
-			motor->RxData.Total_Position = motor->RxData.Cnt * 360.0f + motor->RxData.PID_Position_Now;
-			break;
-		}
-		default:
-			break;
-	}
+	return vesc_send(vesc_motor->Basic_Parameters.bus,
+	                 vesc_motor->Basic_Parameters.ID,
+	                 CAN_PACKET_SET_CURRENT, current);
 }
 
 /**
- * @brief   FDCAN ´íÎó×´Ì¬»Øµ÷£ºBusOff Ê±×Ô¶¯»Ö¸´
- * @note    BusOff ºó FDCAN »áÍ£Ö¹ÊÕ·¢£¬ÕâÀï Stop/Start Ò»´Î£¬¸´Î»´íÎó¼ÆÊıÆ÷²¢»Øµ½×ÜÏß¡£
+ * @brief   VESC_Set_Current_Brake_Structï¼šè®¾ç½®åˆ¶åŠ¨ç”µæµ
+ * @param   current: åˆ¶åŠ¨ç”µæµï¼ˆmAï¼‰ï¼ŒåŒæ ·ç›´æ¥æŒ‰ mA ç¼–ç 
  */
-void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorStatusITs)
+int32_t VESC_Set_Current_Brake_Struct(VESC_Motor *vesc_motor, int32_t current)
 {
-	if ((ErrorStatusITs & FDCAN_FLAG_BUS_OFF) != 0U)
-	{
-		HAL_FDCAN_Stop(hfdcan);
-		HAL_FDCAN_Start(hfdcan);
-	}
+	if (vesc_motor == NULL) { return SER_ERR_PARAM; }
+
+	return vesc_send(vesc_motor->Basic_Parameters.bus,
+	                 vesc_motor->Basic_Parameters.ID,
+	                 CAN_PACKET_SET_CURRENT_BRAKE, current);
 }
 
 /**
- * @brief   FDCAN FIFO0 ½ÓÊÕ»Øµ÷£º×ª·¢¸ø VESC_Rx_Handler ½âÎö
- * @note    ÓÉ HAL_FDCAN_IRQHandler() ÔÚÊÕµ½ĞÂÏûÏ¢ÖĞ¶ÏÊ±µ÷ÓÃ¡£
+ * @brief   VESC_Set_Pos_Structï¼šä½ç½®æ§åˆ¶
+ * @param   pos  ç›®æ ‡ä½ç½®ï¼Œå•ä½ 1e-6 åº¦ï¼ˆVESC å†…éƒ¨ /1000000 è½¬æˆåº¦ï¼‰
+ * @note    ä¾‹å¦‚æƒ³è½¬ 360Â°ï¼špos = 360 * 1000000ã€‚
  */
-void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
+int32_t VESC_Set_Pos_Struct(VESC_Motor *vesc_motor, int32_t pos)
 {
-	if ((RxFifo0ITs & FDCAN_IT_RX_FIFO0_NEW_MESSAGE) != 0U)
-	{
-		VESC_Rx_Handler(hfdcan);
-	}
+	if (vesc_motor == NULL) { return SER_ERR_PARAM; }
+
+	return vesc_send(vesc_motor->Basic_Parameters.bus,
+	                 vesc_motor->Basic_Parameters.ID,
+	                 CAN_PACKET_SET_POS, pos);
+}
+
+/**
+ * @brief   è®¾ç½®æ‰‹åˆ¹ç”µæµï¼ˆCOMM_SET_CURRENT_HANDBRAKEï¼‰ï¼Œç”¨äºåœç¨³åé”æ­»é˜²æºœ
+ * @param   vesc_motor ç”µæœºç»“æ„ä½“æŒ‡é’ˆ
+ * @param   current    æ‰‹åˆ¹ç”µæµï¼ˆmAï¼‰ï¼Œå›ºå®šç”µæµé”æ­»ç”µæœº
+ */
+int32_t VESC_Set_Handbrake_Struct(VESC_Motor *vesc_motor, int32_t current)
+{
+	if (vesc_motor == NULL) { return SER_ERR_PARAM; }
+
+	return vesc_send(vesc_motor->Basic_Parameters.bus,
+	                 vesc_motor->Basic_Parameters.ID,
+	                 CAN_PACKET_SET_CURRENT_HANDBRAKE, current);
+}
+
+/**
+ * @brief   VESC ä¸“ç”¨åº•å±‚å‘é€ï¼šç›´æ¥ç»™æ‰©å±• ID ä¸æ•°æ®
+ * @param   bus     æ€»çº¿ç¼–å·
+ * @param   ext_id  29 ä½æ‰©å±• IDï¼ˆcmd<<8 | motor_idï¼‰
+ * @param   data    æ•°æ®åŒº
+ * @param   len     æ•°æ®é•¿åº¦ï¼ˆ<= 8ï¼‰
+ * @return  SER_OK / SER_ERR_PARAM / SER_ERR_BUS
+ */
+int32_t vesc_can_send(bsp_can_bus_t bus, uint32_t ext_id,
+                      const uint8_t *data, uint8_t len)
+{
+	return BSP_CAN_SendExt(bus, ext_id, data, len);
 }

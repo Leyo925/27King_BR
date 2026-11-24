@@ -16,23 +16,23 @@
  *   ★ 中断里不写任何 DMA 寄存器，规避 STM32H7 Errata 2.22
  *     「UART/USART - DMA transfer lock」。
  *
- *   本工程雷达口 = USART2（PA2/PA3，115200 8N1，RX = DMA1_Stream2）。
+ *   本工程雷达口 = USART2（PA2/PA3，115200 8N1，RX = DMA1_Stream0）。
  *   遥控器走 USART3（bsp_rc / BSP_Sr），与本模块无关。
  *****************************************************************************/
 #ifndef __BSP_UART_H
 #define __BSP_UART_H
 
 #include <stdint.h>
+#include "return_typedef.h"   /* 全层统一返回码：SER_OK / SER_ERR_*（不要再就地定义） */
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* ===== 统一返回码（本工程无 return_typedef.h，就地定义）===== */
-#define SER_OK          0
-#define SER_ERR_PARAM   (-1)
-#define SER_ERR_STATE   (-2)
-#define SER_ERR_LIMIT   (-3)
+/* ===== 统一返回码：来自 common/return_typedef.h =====
+ * 本工程所有层（bsp / ser / app）共用同一套 SER_OK / SER_ERR_*，
+ * 曾在本文件就地定义过一份（数值不同），与 bsp_can.h 同时包含会产生
+ * 宏重定义告警，故统一收敛到 common/return_typedef.h。 */
 
 /* 总线编号：本工程只接一个雷达串口，故只有一条总线 */
 typedef uint8_t bsp_uart_bus_t;

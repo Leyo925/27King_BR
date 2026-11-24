@@ -313,7 +313,7 @@
           </ArmAdsMisc>
           <Cads>
             <interw>1</interw>
-            <Optim>4</Optim>
+            <Optim>0</Optim>
             <oTime>0</oTime>
             <SplitLS>0</SplitLS>
             <OneElfS>1</OneElfS>
@@ -339,7 +339,7 @@
               <MiscControls></MiscControls>
               <Define>USE_PWR_LDO_SUPPLY,USE_HAL_DRIVER,STM32H723xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../BSP;../Service;../Control;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/RTOS2/Include;..\Task</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../BSP;../Service;../Control;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/RTOS2/Include;../Task;../common</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -669,6 +669,26 @@
               <FileType>5</FileType>
               <FilePath>..\BSP\bsp_structer.h</FilePath>
             </File>
+            <File>
+              <FileName>bsp_can.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BSP\bsp_can.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_can.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\BSP\bsp_can.h</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_gpio.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BSP\bsp_gpio.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_gpio.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\BSP\bsp_gpio.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -703,6 +723,66 @@
               <FileName>odom.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\Service\odom.h</FilePath>
+            </File>
+            <File>
+              <FileName>pid.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Service\pid.c</FilePath>
+            </File>
+            <File>
+              <FileName>pid.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Service\pid.h</FilePath>
+            </File>
+            <File>
+              <FileName>chassis_rise.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Service\chassis_rise.c</FilePath>
+            </File>
+            <File>
+              <FileName>chassis_rise.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Service\chassis_rise.h</FilePath>
+            </File>
+            <File>
+              <FileName>M2006_motor.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Service\M2006_motor.c</FilePath>
+            </File>
+            <File>
+              <FileName>M2006_motor.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Service\M2006_motor.h</FilePath>
+            </File>
+            <File>
+              <FileName>vofaprint.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Service\vofaprint.c</FilePath>
+            </File>
+            <File>
+              <FileName>vofaprint.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Service\vofaprint.h</FilePath>
+            </File>
+            <File>
+              <FileName>can_router.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Service\can_router.c</FilePath>
+            </File>
+            <File>
+              <FileName>can_router.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Service\can_router.h</FilePath>
+            </File>
+            <File>
+              <FileName>light_signal.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Service\light_signal.c</FilePath>
+            </File>
+            <File>
+              <FileName>light_signal.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Service\light_signal.h</FilePath>
             </File>
           </Files>
         </Group>
@@ -739,6 +819,16 @@
               <FileType>5</FileType>
               <FilePath>..\Control\Path_tracking.h</FilePath>
             </File>
+            <File>
+              <FileName>route_tables.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Control\route_tables.c</FilePath>
+            </File>
+            <File>
+              <FileName>route_table.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Control\route_table.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -753,6 +843,16 @@
               <FileName>Task_Chassis.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\Task\Task_Chassis.h</FilePath>
+            </File>
+            <File>
+              <FileName>Task_Lift.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Task\Task_Lift.c</FilePath>
+            </File>
+            <File>
+              <FileName>Task_Lift.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Task\Task_Lift.h</FilePath>
             </File>
           </Files>
         </Group>
@@ -1447,6 +1547,21 @@
           </Files>
         </Group>
         <Group>
+          <GroupName>common</GroupName>
+          <Files>
+            <File>
+              <FileName>return_typedef.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\common\return_typedef.h</FilePath>
+            </File>
+            <File>
+              <FileName>struct_typedef.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\common\struct_typedef.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
           <GroupName>::CMSIS</GroupName>
         </Group>
       </Groups>
@@ -1465,5 +1580,14 @@
     </components>
     <files/>
   </RTE>
+
+  <LayerInfo>
+    <Layers>
+      <Layer>
+        <LayName>27King_BR</LayName>
+        <LayPrjMark>1</LayPrjMark>
+      </Layer>
+    </Layers>
+  </LayerInfo>
 
 </Project>
