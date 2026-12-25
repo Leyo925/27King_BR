@@ -90,10 +90,15 @@ static const float s_lift_sign[APP_M2006_NUM] =
 
 static float s_lift_height_mm = LIFT_HEIGHT_IDLE_MM;   /* 当前请求高度（前腿） */
 
-/* 调试观察用：Watch 里直接看这两个数（单位 mm） */
-volatile float g_lift_height_mm      = LIFT_HEIGHT_IDLE_MM;   /* 前腿 */
-volatile float g_lift_height_rear_mm = LIFT_HEIGHT_IDLE_MM;   /* 后腿 */
+/* 调试观察用：Watch 里直接看这几个数（单位 mm） */
+volatile float g_lift_height_mm      = LIFT_HEIGHT_IDLE_MM;   /* 前腿（ID3/ID4 平均） */
+volatile float g_lift_height_rear_mm = LIFT_HEIGHT_IDLE_MM;   /* 后腿（ID1/ID2 平均） */
 volatile float g_lift_slope_mm       = 0.0f;                  /* 后腿 - 前腿 */
+volatile float g_lift_height_each[APP_M2006_NUM] =            /* 逐腿：下标 0~3 = ID1~ID4 */
+{
+    LIFT_HEIGHT_IDLE_MM, LIFT_HEIGHT_IDLE_MM,
+    LIFT_HEIGHT_IDLE_MM, LIFT_HEIGHT_IDLE_MM
+};
 
 /* mm -> 转子角度（带该腿的镜像符号） */
 static float lift_height_to_angle(uint8_t idx, float mm)
@@ -108,10 +113,35 @@ static float lift_clamp_height(float mm)
     return mm;
 }
 
+/* 逐腿定高：mm_in[i] 对应 chassis_motor[i]（ID1/ID2/ID3/ID4） */
+void chassis_rise_set_height_all(const float mm_in[4])
+{
+    float   mm[APP_M2006_NUM];
+    uint8_t i;
+
+    if (mm_in == 0) { return; }
+
+    for (i = 0u; i < (uint8_t)APP_M2006_NUM; i++)
+    {
+        mm[i] = lift_clamp_height(mm_in[i]);
+
+        chassis_target_req[i] = lift_height_to_angle(i, mm[i]);
+        g_lift_height_each[i] = mm[i];
+    }
+
+    /* 前腿 = ID3/ID4（下标 2、3），后腿 = ID1/ID2（下标 0、1），取平均供观察 */
+    g_lift_height_mm      = 0.5f * (mm[2] + mm[3]);
+    g_lift_height_rear_mm = 0.5f * (mm[0] + mm[1]);
+    g_lift_slope_mm       = g_lift_height_rear_mm - g_lift_height_mm;
+    s_lift_height_mm      = g_lift_height_mm;
+}
+
 /* 四腿同高 */
 void chassis_rise_set_height(float mm)
 {
-    chassis_rise_set_height_fr(mm, mm);
+    float v[APP_M2006_NUM] = { mm, mm, mm, mm };
+
+    chassis_rise_set_height_all(v);
 }
 
 /* 前/后腿分别定高：
@@ -119,23 +149,9 @@ void chassis_rise_set_height(float mm)
  *   chassis_motor[2]、[3] = 电调 ID3、ID4 = 【前腿】 → front_mm */
 void chassis_rise_set_height_fr(float front_mm, float rear_mm)
 {
-    uint8_t i;
+    float v[APP_M2006_NUM] = { rear_mm, rear_mm, front_mm, front_mm };
 
-    front_mm = lift_clamp_height(front_mm);
-    rear_mm  = lift_clamp_height(rear_mm);
-
-    s_lift_height_mm      = front_mm;
-    g_lift_height_mm      = front_mm;
-    g_lift_height_rear_mm = rear_mm;
-    g_lift_slope_mm       = rear_mm - front_mm;
-
-    for (i = 0u; i < (uint8_t)APP_M2006_NUM; i++)
-    {
-        /* 前两个（ID1、ID2）是后腿，后两个（ID3、ID4）是前腿 */
-        float mm = (i < 2u) ? rear_mm : front_mm;
-
-        chassis_target_req[i] = lift_height_to_angle(i, mm);
-    }
+    chassis_rise_set_height_all(v);
 }
 
 float chassis_rise_get_height(void)
@@ -156,7 +172,7 @@ void chassis_rise_init(){
 
 
     PID_init(&chassis_out_pid[0], 10.55f,0.0f, 0.0f);
-    PID_init(&chassis_in_pid[0], 3.0f, 0.20f, 0.0f);
+    PID_init(&chassis_in_pid[0], 2.5f, 0.20f, 0.0f);
 
     PID_init(&chassis_out_pid[1], 10.55f,0.0f, 0.0f);
     PID_init(&chassis_in_pid[1], 3.0f, 0.20f, 0.0f);
@@ -165,10 +181,10 @@ void chassis_rise_init(){
     PID_init(&chassis_in_pid[2], 3.0f, 0.20f, 0.0f);
 
 	PID_init(&chassis_out_pid[3], 10.55f,0.0f, 0.0f);
-    PID_init(&chassis_in_pid[3], 4.0f, 0.30f, 0.0f);
+    PID_init(&chassis_in_pid[3], 2.5f, 0.30f, 0.0f);
 //----------------------------------------------------------
     PID_init(&guide_out_pid[0], 10.0f,0.0f, 0.0f);
-    PID_init(&guide_in_pid[0], 4.0f, 0.5f, 0.0f);
+    PID_init(&guide_in_pid[0], 4.0f, 0.1f, 0.0f);
 
     /* 上电 / 重新初始化：电流与目标基准清零，从当前位置平滑起步 */
     for (uint8_t i = 0u; i < (uint8_t)APP_M2006_NUM; i++)

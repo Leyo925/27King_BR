@@ -2,13 +2,12 @@
  * Task_Chassis.c —— 底盘控制任务
  *
  * 模式（由遥控器左上拨杆 S1 = rc.s[1] 切换，1/2/3 三档）：
- *   S1 = RC_SW_UP(1)    手动摇操：左摇杆平移、右摇杆左右旋转（抬升 30 mm）
- *   S1 = RC_SW_DOWN(2)  手动摇操 + 上斜坡姿态（抬升前 30 / 后 102 mm）
- *   S1 = RC_SW_MID(3)   待机：停车保持（抬升 10 mm）
+ *   S1 = RC_SW_UP(1)    手动摇操：左摇杆平移、右摇杆左右旋转
+ *   S1 = RC_SW_DOWN(2)  全自动跟随点表（g_route_enable = 1 时）
+ *   S1 = RC_SW_MID(3)   待机：停车保持
  *   遥控器失联           急停
  *
- * 自动跑点（g_route_enable，默认 0 = 关闭）：
- *   打开后 S1 下档会改为跑点；关闭时下档同样是遥控摇操。
+ * 抬升（Task_Lift）：四个 M2006 始终 30 mm，与拨杆 / 摇杆无关。
  *
  * 自动跑点闭环：
  *   拨杆拨到自动档(1)的上升沿触发一次增量目标点
@@ -50,7 +49,7 @@
 #define ROUTE_ACC       1.5f
 
 /* 雷达相对车体中心的偏移（车体系，m），后续按实际安装位置填 */
-#define RADAR_OFFSET_X  0.273f
+#define RADAR_OFFSET_X  (-0.122665f)   /* 雷达在车体中心后方 122.665 mm（车体系 x 向前，故为负） */
 #define RADAR_OFFSET_Y  0.0f
 
 /* 雷达离线判定超时 (ms) */
@@ -89,6 +88,13 @@
 
 /* 底盘控制固定周期（us）：主循环用 DWT 忙等补齐到该周期，替代 osDelay 的调度抖动 */
 #define CHASSIS_CTRL_PERIOD_US  1000u
+
+/* 摇杆死区（DBUS 计数，满量程 ±660）：回中残留一般 ±10~30。
+ * 死区内一律输出 0；出死区后按 (|ch| - 死区) 重新映射到 0~1，
+ * 所以刚出死区时是从 0 连续增长，不会有台阶跳变。
+ * 现象对应：以前 ch[0] 回中残留会让 wz 有个小值，横移时与 vy 叠加，
+ * 把被抵消那一侧的轮子压进 CHASSIS_STOP_RPM(5 rpm) 死区 → 那个轮子不转。 */
+#define RC_STICK_DEADZONE       30.0f
 
 /* ==================== 全局对象 ==================== */
 static Chassis_TypeDef chassis;
@@ -222,7 +228,7 @@ typedef struct {
     float dyaw;  /* 每次触发 yaw 增量 (rad) */
 } Tune_Target_t;
 
-volatile Tune_Track_t  g_tune_track  = { 3.0f, 1.0f, 3.0f, 1.0f, 3.0f, 1.0f, 1.5f, 3.14f };
+volatile Tune_Track_t  g_tune_track  = { 3.0f, 0.4f, 3.0f, 0.5f, 3.0f, 0.4f, 1.5f, 3.14f };
 volatile Tune_Target_t g_tune_target = { 5.0f, 0.0f, 3.1415926f };
 
 /* 本段速度规划总时长（Watch 观察用，触发目标点后更新） */
@@ -243,9 +249,9 @@ static void chassis_move(float vx, float vy, float wz, float dt)
     Chassis_Move(&chassis, vx, vy, wz, dt);
 }
 
-/* 自动跑点使能：0 = 暂不跑点（S1 拨到下档只做待机停车）。
- * 想恢复跑点：把这个变量改成 1（Watch 里可直接改，不用重新编译）。 */
-volatile uint8_t g_route_enable = 0u;
+/* 自动跑点使能：1 = 开启（S1 拨到下档的上升沿触发一次点表跟随）。
+ * 想临时停掉跑点：Watch 里改成 0，不用重新编译。 */
+volatile uint8_t g_route_enable = 1u;
 
 /* --------------------------------------------------------------------------
  * 底盘接管：给上层任务（抬升 / 标定等）用
@@ -517,6 +523,36 @@ static void calc_target_delta(float x, float y, float yaw,
 }
 
 /* --------------------------------------------------------------------------
+ * 摇杆归一化（带死区）
+ *   输入：DBUS 原始通道值，范围约 ±660（中值已在 bsp_sr 里减掉）
+ *   输出：-1.0 ~ +1.0
+ *   |ch| <= RC_STICK_DEADZONE  → 0（彻底消掉回中残留）
+ *   出死区后按 (|ch| - 死区) / (满量程 - 死区) 重映射，从 0 连续增长
+ * -------------------------------------------------------------------------- */
+static float rc_stick_norm(int16_t ch)
+{
+    float v = (float)ch;
+
+    if (v > RC_STICK_DEADZONE)
+    {
+        v -= RC_STICK_DEADZONE;
+    }
+    else if (v < -RC_STICK_DEADZONE)
+    {
+        v += RC_STICK_DEADZONE;
+    }
+    else
+    {
+        return 0.0f;
+    }
+
+    if (v >  RC_RANGE) { v =  RC_RANGE; }
+    if (v < -RC_RANGE) { v = -RC_RANGE; }
+
+    return v / (RC_RANGE - RC_STICK_DEADZONE);
+}
+
+/* --------------------------------------------------------------------------
  * 手动摇操
  *   vx = ch[3]（左摇杆上下，上推正=前进）
  *   vy = -ch[2]（左摇杆左右，左推负->正=左移）
@@ -524,9 +560,9 @@ static void calc_target_delta(float x, float y, float yaw,
  * -------------------------------------------------------------------------- */
 static void manual_mode(const volatile RC_ctrl_t *rc, float dt)
 {
-    float vx =  (float)rc->rc.ch[3] / RC_RANGE * MANUAL_V_MAX;
-    float vy = -(float)rc->rc.ch[2] / RC_RANGE * MANUAL_V_MAX;
-    float wz = -(float)rc->rc.ch[0] / RC_RANGE * MANUAL_W_MAX;
+    float vx =  rc_stick_norm(rc->rc.ch[3]) * MANUAL_V_MAX;
+    float vy = -rc_stick_norm(rc->rc.ch[2]) * MANUAL_V_MAX;
+    float wz = -rc_stick_norm(rc->rc.ch[0]) * MANUAL_W_MAX;
 
     chassis_move(vx, vy, wz, dt);
 }
@@ -1066,15 +1102,11 @@ void Task_Chassis(void *argument)
         {
             if ((g_route_enable != 0u) && (route_running != 0u))
             {
-                route_execute(dt);              /* 点表跟随 */
+                route_execute(dt);              /* 全自动跟随点表 */
             }
             else
             {
-                /* 跑点关闭时：下档同样走遥控摇操。
-                 * 此时抬升任务会把四条腿摆成上斜坡姿态（前 30 / 后 102 mm），
-                 * 摇杆直接把车开上斜坡。 */
-                route_running = 0u;
-                manual_mode(rc, dt);
+                chassis_move(0.0f, 0.0f, 0.0f, dt); /* 等待触发 / 跑点已关闭 */
             }
         }
         else

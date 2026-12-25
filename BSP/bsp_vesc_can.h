@@ -56,9 +56,9 @@ VESC 电调驱动（FDCAN 版）—— 只负责 VESC 协议，不碰 HAL 回调
  * 四个电调的 CAN ID（对应四个轮子位置，俯视车头朝上）。
  * 每个 ID 在 VESC Tool 里配置，需与电调实际设置一致。
  */
-#define VESC_ID_FL   121   /* 前左 */
-#define VESC_ID_FR   91    /* 前右 */
-#define VESC_ID_RL   80    /* 后左 */
+#define VESC_ID_FL   91    /* 前左 */
+#define VESC_ID_FR   80     /* 前右 */
+#define VESC_ID_RL   121    /* 后左 */
 #define VESC_ID_RR   103   /* 后右 */
 
 /*

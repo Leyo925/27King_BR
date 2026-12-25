@@ -1,233 +1,191 @@
 /*****************************************************************************
- * Task_Lift.c ¡ª¡ª µ×ÅÌÌ§ÉýÈÎÎñ£¨1 kHz£©
+ * Task_Lift.c ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½Ì§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½1 kHzï¿½ï¿½
  *
- * ============================ µ±Ç°½ÓÈë×´Ì¬ ============================
- *   LIFT_ENABLE          = 1  ¡ú Ì§ÉýÈÎÎñÕý³£ÔËÐÐ£º³õÊ¼»¯ C610¡¢Ã¿ 1 ms Ë¢ÐÂµçÁ÷»·£¬
- *                               ËÄÌõÍÈ°´Ä¿±ê¸ß¶ÈÖ÷¶¯±Õ»·±£³Ö¡£
- *   LIFT_STAIR_ENABLE    = 0  ¡ú ÉÏÌ¨½×Á÷³ÌÔÝ²»½ÓÈë£¨ËüµÄ´¥·¢ÓÃÓÒÉÏ²¦¸Ë s[0]£¬
- *                               ¸Ã²¦¸ËÄ¿Ç°»µÁË£©£¬×Ô¶¯ÅÜµãÂß¼­ÍêÈ«²»ÊÜÓ°Ïì¡£
+ * ============================ ï¿½ï¿½Ç°ï¿½ï¿½Îª ============================
+ *   ï¿½ï¿½ ï¿½Ä¸ï¿½ M2006ï¿½ï¿½C610ï¿½ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½Ì§ï¿½ï¿½ 30 mmï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¡ï¿½Ò¡ï¿½ï¿½ï¿½ï¿½È«ï¿½Þ¹Ø£ï¿½
+ *   ï¿½ï¿½ ï¿½Ïµï¿½ï¿½Ê¼ï¿½ï¿½Ò»ï¿½Î£ï¿½Ö®ï¿½ï¿½Ã¿ 1 ms Ë¢ï¿½ï¿½Ò»ï¿½Îµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ»ï¿½ï¿½ï¿½ï¿½ï¿½ 30 mmï¿½ï¿½
+ *   ï¿½ï¿½ ï¿½ó²¦¸ï¿½ï¿½Âµï¿½ï¿½ï¿½"ï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"ï¿½ï¿½ Task_Chassis ï¿½ï¿½ï¿½ï¿½ï¿½ë±¾ï¿½ï¿½ï¿½ï¿½ï¿½Þ¹Ø£ï¿½
+ *   ï¿½ï¿½ ï¿½ï¿½Ì¨ï¿½ï¿½ï¿½ï¿½ï¿½Ì£ï¿½LIFT_STAIR_ENABLEï¿½ï¿½ï¿½Ý²ï¿½ï¿½ï¿½ï¿½ë¡£
+ *   ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½Ì§ï¿½ï¿½ï¿½ï¿½È«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ LIFT_ENABLE ï¿½ï¿½ 0ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îºï¿½ C610 Ö¸ï¿½î£©ï¿½ï¿½
  *
- *   ¸ß¶È²»ÔÙÓÉÒ¡¸Ë¿ØÖÆ£¬Ö»¸ú×óÉÏ²¦¸ËÈýµµ×ß£º
- *     ×îÉÏ·½ ¡ú ËÄÍÈ 30 mm£¨Ò£¿ØÒ¡²Ù£©
- *     ×îÏÂ·½ ¡ú Ç°ÍÈ 30 mm¡¢ºóÍÈ 102 mm£¨ÉÏÐ±ÆÂ£¬ºó±ÈÇ°¸ß 72 mm£©
- *     ÖÐÎ»   ¡ú ËÄÍÈ 10 mm£¨´ý»ú£©
- *
- * ============================ Ä¿±êÐÐÎª ============================
- *   Ò£¿ØÆ÷·ÖÅä£¨Óë bsp_sr.c µÄ½âÎöÒ»ÖÂ£©£º
- *     ch[3] ×óÒ¡¸ËÉÏÏÂ£¨ÉÏ +£©   ch[2] ×óÒ¡¸Ë×óÓÒ£¨ÓÒ +£©
- *     ch[1] ÓÒÒ¡¸ËÉÏÏÂ£¨ÉÏ +£©   ch[0] ÓÒÒ¡¸Ë×óÓÒ£¨ÓÒ +£©
- *     s[1]  ×óÉÏ²¦¸Ë             s[0]  ÓÒÉÏ²¦¸Ë
- *
- *   ¡¤ ×óÉÏ²¦¸Ë×îÉÏ·½£¨RC_SW_UP£©= Ò£¿ØÒ¡²ÙÄ£Ê½£¨µ×ÅÌÈÔÓÉ Task_Chassis ÊÖ¶¯Ò¡²Ù£©£¬
- *     ´ËÊ±ËÄÍÈ¹Ì¶¨ÔÚ 30 mm£¬²»ÔÙ½ÓÒ¡¸Ë£»
- *   ¡¤ ×óÉÏ²¦¸Ë×îÏÂ·½£¨RC_SW_DOWN£©= ÉÏÐ±ÆÂ×ËÌ¬£ºÇ°ÍÈ 30 mm¡¢ºóÍÈ 102 mm£»
- *   ¡¤ ×óÉÏ²¦¸ËÖÐÎ» / ÆäÓàÇé¿ö ¡ú ËÄÍÈ»Øµ½ 10 mm£»
- *   ¡¤ 310 mm / 4 mm µÄ½Ç¶ÈÈÔÓÉ chassis_rise.c µÄ RISE_ANGLE / DOWN_ANGLE ¶¨Òå£¬
- *     ±¾ÎÄ¼þÖ»°´¸ß¶È²åÖµ£¬²»¸ÄÄÇÁ½¸ö³£Á¿¡£
- *
- * ============================ µ×ÅÌ¹éÊô ============================
- *   ÉÏÌ¨½×Á÷³ÌÐèÒªµ×ÅÌ°´Ö¸¶¨ËÙ¶ÈÇ°½ø£¬¶øµ×ÅÌËÙ¶ÈÓÉ Task_Chassis Ã¿ 1 ms ÏÂ·¢¡£
- *   Á½¸öÈÎÎñÍ¬Ê±Ð´ VESC »á»¥Ïà¸²¸Ç£¬ËùÒÔÁ÷³ÌÀï²»Ö±½Óµ÷ Chassis_Move£¬
- *   ¶øÊÇ Chassis_Takeover_Set() °ÑËÙ¶È½»¸øµ×ÅÌÈÎÎñ£»
- *   Á÷³Ì½áÊø / ËÉÊÖÁ¢¿Ì Chassis_Takeover_Release() ½»»¹¡£
+ * ============================ ï¿½ï¿½ï¿½Ì¹ï¿½ï¿½ï¿½ ============================
+ *   ï¿½ï¿½Ì¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Òªï¿½ï¿½ï¿½Ì°ï¿½Ö¸ï¿½ï¿½ï¿½Ù¶ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½ï¿½ï¿½ Task_Chassis Ã¿ 1 ms ï¿½Â·ï¿½ï¿½ï¿½
+ *   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¬Ê±Ð´ VESC ï¿½á»¥ï¿½à¸²ï¿½Ç£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï²»Ö±ï¿½Óµï¿½ Chassis_Moveï¿½ï¿½
+ *   ï¿½ï¿½ï¿½ï¿½ Chassis_Takeover_Set() ï¿½ï¿½ï¿½Ù¶È½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+ *   ï¿½ï¿½ï¿½Ì½ï¿½ï¿½ï¿½ / ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Chassis_Takeover_Release() ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
  *****************************************************************************/
 #include "Task_Lift.h"
 
 #include "main.h"
 #include "cmsis_os2.h"
 
-#include "bsp_sr.h"        /* Ò£¿ØÆ÷£ºrc.s[0]/s[1]¡¢ch[0..3] */
-#include "M2006_motor.h"   /* Ì§Éý£ºC610 µçµ÷ + M2006 µç»ú */
-#include "can_router.h"    /* C610 ·´À¡×ßÕâÀï·Ö·¢¸ø M2006 ¾ä±ú */
-#include "chassis_rise.h"  /* Ì§Éý¶¯×÷ / ¸ß¶È½Ó¿Ú / Ë«»· PID */
-#include "light_signal.h"  /* 4 Â·¹âµçÐÅºÅ£¨PG7/PG4/PD15/PD12£© */
+#include "bsp_sr.h"        /* Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½rc.s[0]/s[1]ï¿½ï¿½ï¿½ï¿½Ì¨ï¿½ï¿½ï¿½ï¿½ï¿½Ì²ï¿½ï¿½Ã£ï¿½ */
+#include "M2006_motor.h"   /* Ì§ï¿½ï¿½ï¿½ï¿½C610 ï¿½ï¿½ï¿½ + M2006 ï¿½ï¿½ï¿½ */
+#include "can_router.h"    /* C610 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö·ï¿½ï¿½ï¿½ M2006 ï¿½ï¿½ï¿½ */
+#include "chassis_rise.h"  /* Ì§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ / ï¿½ß¶È½Ó¿ï¿½ / Ë«ï¿½ï¿½ PID */
+#include "light_signal.h"  /* 4 Â·ï¿½ï¿½ï¿½ï¿½ÅºÅ£ï¿½PG7/PG4/PD15/PD12ï¿½ï¿½ */
 #include "Task_Chassis.h"  /* Chassis_Takeover_Set / Release */
 
-/* ==================== ½ÓÈë¿ª¹Ø£¨¸ÄÕâÀï£¬±ð¸ÄÏÂÃæµÄÂß¼­£© ==================== */
-#define LIFT_ENABLE           1   /* 1 = Ì§ÉýÈÎÎñÔËÐÐ£¨ËÄÍÈ°´Ä¿±ê¸ß¶È³öÁ¦£© */
-#define LIFT_STAIR_ENABLE     0   /* 0 = ÉÏÌ¨½×Á÷³ÌÔÝ²»½ÓÈë£¨´¥·¢ÓÃ s[0]£¬¸Ã²¦¸Ë»µ£© */
+/* ==================== ï¿½ï¿½ï¿½ë¿ªï¿½Ø£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï£¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ ==================== */
+#define LIFT_ENABLE           1   /* 1 = ï¿½ï¿½ï¿½È¹Ì¶ï¿½ 30 mm ï¿½Õ»ï¿½ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½0 = È«ï¿½Ì²ï¿½ï¿½ï¿½ M2006 */
+#define LIFT_STAIR_ENABLE     0   /* 0 = ï¿½ï¿½Ì¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ý²ï¿½ï¿½ï¿½ï¿½ë£¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ s[0]ï¿½ï¿½ï¿½Ã²ï¿½ï¿½Ë»ï¿½ï¿½ï¿½ */
 
-/* ¸÷µµÎ»¹Ì¶¨¸ß¶È£¨×óÉÏ²¦¸Ë s[1]£©£º
- *   ×îÉÏ·½ RC_SW_UP   ¡ú ËÄÍÈ 30 mm£¨Ò£¿ØÒ¡²Ù£©
- *   ×îÏÂ·½ RC_SW_DOWN ¡ú Ç°ÍÈ 30 mm¡¢ºóÍÈ 30+72 = 102 mm£¨ÉÏÐ±ÆÂ×ËÌ¬£©
- *   ÖÐÎ»   RC_SW_MID  ¡ú ËÄÍÈ 10 mm£¨´ý»ú£©
- *   Ç°ÍÈ = chassis_motor[2]/[3]£¨µçµ÷ ID3/ID4£©£¬ºóÍÈ = chassis_motor[0]/[1]£¨ID1/ID2£©¡£ */
-#define LIFT_HEIGHT_MANUAL_MM   30.0f    /* Ò¡²ÙµµËÄÍÈ¸ß¶È */
-#define LIFT_HEIGHT_SLOPE_F_MM  30.0f    /* ×îÏÂµµ£ºÇ°ÍÈ¸ß¶È */
-#define LIFT_HEIGHT_SLOPE_R_MM  (LIFT_HEIGHT_SLOPE_F_MM + 72.0f)  /* ×îÏÂµµ£ººóÍÈ±ÈÇ°ÍÈ¸ß 72 mm */
+/* ï¿½ï¿½ï¿½È¹Ì¶ï¿½Ì§ï¿½ï¿½ï¿½ß¶È£ï¿½mmï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îºï¿½Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò¹ï¿½ï¿½ï¿½
+ * ï¿½Â±ï¿½ = ï¿½ï¿½ï¿½ ID1~ID4ï¿½ï¿½ID1/ID2 ï¿½ï¿½ï¿½È£ï¿½ID3/ID4 Ç°ï¿½È£ï¿½ï¿½ï¿½
+ * ï¿½ï¿½Ç°ï¿½ï¿½ID1 = 40 mmï¿½ï¿½ID2/ID3/ID4 = 30 mmï¿½ï¿½ */
+#define LIFT_HEIGHT_MM_ID1    30.0f     /* ï¿½ï¿½ï¿½ï¿½ 1ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 40 mm */
+#define LIFT_HEIGHT_MM_ID2    30.0f     /* ï¿½ï¿½ï¿½ï¿½ 2 */
+#define LIFT_HEIGHT_MM_ID3    30.0f     /* Ç°ï¿½ï¿½ 1 */
+#define LIFT_HEIGHT_MM_ID4    30.0f     /* Ç°ï¿½ï¿½ 2 */
 
-#define LIFT_PERIOD_MS        1u        /* ¿ØÖÆÖÜÆÚ£º1 ms£¨tick = 1 ms£© */
+#if (LIFT_ENABLE != 0)
+static const float s_lift_height_mm[4] =
+{
+    LIFT_HEIGHT_MM_ID1, LIFT_HEIGHT_MM_ID2, LIFT_HEIGHT_MM_ID3, LIFT_HEIGHT_MM_ID4
+};
+#endif
 
-/* µ÷ÊÔÐÄÌø£¨Watch Àï¿´£©£º
- *   g_lift_loop_cnt   ²»ÕÇ = ÈÎÎñ¸ù±¾Ã»±»µ÷¶È£¨ÓÅÏÈ¼¶±» CubeMX ¸Ä»Ø Low »áÕâÑù£©
- *   g_lift_init_done  Îª 0 = chassis_rise_init() Ã»ÅÜÍê£¨C610 ¾ä±ú ID »¹ÊÇ 0£© */
+#define LIFT_PERIOD_MS        1u        /* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú£ï¿½1 msï¿½ï¿½tick = 1 msï¿½ï¿½ */
+
+/* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Watch ï¿½ï¿´ï¿½ï¿½ï¿½ï¿½
+ *   g_lift_loop_cnt   ï¿½ï¿½ï¿½ï¿½ = ï¿½ï¿½ï¿½ï¿½Ã»ï¿½ï¿½ï¿½ï¿½ï¿½È£ï¿½ï¿½ï¿½ï¿½È¼ï¿½ï¿½ï¿½ CubeMX ï¿½Ä»ï¿½ Low ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+ *   g_lift_init_done  Îª 0 = chassis_rise_init() Ã»ï¿½ï¿½ï¿½ê£¨C610 ï¿½ï¿½ï¿½ ID ï¿½ï¿½ï¿½ï¿½ 0ï¿½ï¿½ */
 volatile uint32_t g_lift_loop_cnt  = 0u;
 volatile uint8_t  g_lift_init_done = 0u;
 
 #if ((LIFT_ENABLE != 0) && (LIFT_STAIR_ENABLE != 0))
-#define FORWARD_SPEED         0.30f     /* ÅÀÌ¨½×Ê±µÄÇ°½øËÙ¶È (m/s) */
+#define FORWARD_SPEED         0.30f     /* ï¿½ï¿½Ì¨ï¿½ï¿½Ê±ï¿½ï¿½Ç°ï¿½ï¿½ï¿½Ù¶ï¿½ (m/s) */
 
-/* Ã¿¸ö"ËÀµÈ"Ñ­»·ÌåÄ©Î²ÈÃ³öÒ»´Î CPU */
+/* Ã¿ï¿½ï¿½"ï¿½ï¿½ï¿½ï¿½"Ñ­ï¿½ï¿½ï¿½ï¿½Ä©Î²ï¿½Ã³ï¿½Ò»ï¿½ï¿½ CPU */
 #define STEP_LOOP_DELAY()     osDelay(LIFT_PERIOD_MS)
 
-/* 1 = ÒÑÉÏÌÅ£¨ÓÒÉÏ²¦¸Ë²¦µ½ UP£©£¬ÔÙ²¦µ½ DOWN ¿ªÊ¼×ßÁ÷³Ì */
+/* 1 = ï¿½ï¿½ï¿½ï¿½ï¿½Å£ï¿½ï¿½ï¿½ï¿½Ï²ï¿½ï¿½Ë²ï¿½ï¿½ï¿½ UPï¿½ï¿½ï¿½ï¿½ï¿½Ù²ï¿½ï¿½ï¿½ DOWN ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
 static uint8_t task_sign = 0u;
 
-/* Ì§Éý / µ¼Ïòµç»ú¾ä±úÔÚ chassis_rise.c ÖÐ¶¨Òå */
+/* Ì§ï¿½ï¿½ / ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ chassis_rise.c ï¿½Ð¶ï¿½ï¿½ï¿½ */
 extern M2006_Motor chassis_motor[4];
 extern M2006_Motor guide_motor[1];
 
-/* µ×ÅÌËÙ¶ÈÇëÇó£º×ª½»¸øµ×ÅÌÈÎÎñ£¨±¾ÈÎÎñ²»·¢ VESC Ö¸Áî£© */
+/* ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½ï¿½ï¿½ï¿½ï¿½×ªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ñ£¨±ï¿½ï¿½ï¿½ï¿½ñ²»·ï¿½ VESC Ö¸ï¿½î£© */
 static void chassis_speedset(float x, float y, float yaw)
 {
     Chassis_Takeover_Set(x, y, yaw);
 }
-#endif /* ÉÏÌ¨½×Á÷³Ì */
-
-#if (LIFT_ENABLE != 0)
-/* ==================== ¸ß¶ÈÇÐ»»µÄÏÞËÙ ====================
- * ¸ß¶ÈÏÖÔÚÊÇ¹Ì¶¨Öµ£¨Ò¡²Ùµµ LIFT_HEIGHT_MANUAL_MM / ÆäÓà LIFT_HEIGHT_IDLE_MM£©£¬
- * ÇÐ»»Ê±°´¹Ì¶¨ËÙÂÊÅÀÉý¡¢ÏÂ½µ£¬±ÜÃâÄ¿±êÒ»²½Ìø¹ýÈ¥°ÑÍÈ¶ÙÒ»ÏÂ¡£
- * dt ¹Ì¶¨È¡¿ØÖÆÖÜÆÚ£º±¾ÈÎÎñÓÃ osDelay(1) ÅÜÔÚ 1 kHz tick ÉÏ£»
- * Ò²²»ÓÃ DWT ¡ª¡ª DWT ÓÉ Task_Chassis ³õÊ¼»¯£¬±¾ÈÎÎñ¿ÉÄÜÏÈÆô¶¯£¬È¡µ½Î´³õÊ¼»¯µÄ
- * Ö÷Æµ»á³ýÁã¡£ */
-#define LIFT_DT_S              ((float)LIFT_PERIOD_MS / 1000.0f)
-#define LIFT_RATE_MAX_MM_S     240.0f   /* ¸ß¶ÈÇÐ»»ËÙÂÊ (mm/s) */
-
-static float s_height_f_cmd = LIFT_HEIGHT_IDLE_MM;   /* Ç°ÍÈµ±Ç°ÇëÇó¸ß¶È£¨´øÏÞËÙ£© */
-static float s_height_r_cmd = LIFT_HEIGHT_IDLE_MM;   /* ºóÍÈµ±Ç°ÇëÇó¸ß¶È£¨´øÏÞËÙ£© */
-
-/* ÒÔ¹Ì¶¨ËÙÂÊ°Ñ cur Íù target ¿¿ */
-static float lift_ramp_to(float cur, float target, float rate)
-{
-    float d    = target - cur;
-    float step = rate * LIFT_DT_S;
-
-    if (d >  step) { d =  step; }
-    if (d < -step) { d = -step; }
-    return cur + d;
-}
-#endif /* LIFT_ENABLE */
+#endif /* ï¿½ï¿½Ì¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
 
 /* --------------------------------------------------------------------------
- * ÈÎÎñÖ÷Ñ­»·
+ * ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ­ï¿½ï¿½
  * -------------------------------------------------------------------------- */
 void Task_Lift(void *argument)
 {
     (void)argument;
 
 #if (LIFT_ENABLE == 0)
-    /* ---------------- Ì§ÉýÎ´½ÓÈë ----------------
-     * Ê²Ã´¶¼²»×ö£º²» chassis_rise_init()¡¢²» chassis_pid()£¬
-     * ÕâÑù C610 ÊÕ²»µ½ÈÎºÎµçÁ÷Ö¸Áî£¬ËÄÌõÍÈ²»»á±»Çý¶¯¡£ */
+    /* ---------------- Ì§ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½ ----------------
+     * Ê²Ã´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ chassis_rise_init()ï¿½ï¿½ï¿½ï¿½ chassis_pid()ï¿½ï¿½
+     * ï¿½ï¿½ï¿½ï¿½ C610 ï¿½Õ²ï¿½ï¿½ï¿½ï¿½ÎºÎµï¿½ï¿½ï¿½Ö¸ï¿½î£¬ï¿½ï¿½ï¿½ï¿½ï¿½È²ï¿½ï¿½á±»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
     for (;;)
     {
         osDelay(LIFT_PERIOD_MS);
     }
 #else
-    const volatile RC_ctrl_t *rc;
-    uint8_t s1;             /* ×óÉÏ²¦¸Ë£ºµ×ÅÌÄ£Ê½ / ÊÇ·ñÒ¡²Ù */
-    float   tgt_f;          /* ±¾ÅÄÄ¿±ê£ºÇ°ÍÈ¸ß¶È */
-    float   tgt_r;          /* ±¾ÅÄÄ¿±ê£ººóÍÈ¸ß¶È */
-#if (LIFT_STAIR_ENABLE != 0)
-    uint8_t s0;             /* ÓÒÉÏ²¦¸Ë£ºÉÏÌ¨½×Á÷³ÌÓÃ */
-#endif
-
-    /* Ì§Éý³õÊ¼»¯£ºC610/M2006 ¾ä±ú¡¢×ÜÏß¡¢ÉÏÐÐÂ·ÓÉ¡¢Ë«»· PID ³õÖµ */
+    /* Ì§ï¿½ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½C610/M2006 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¡ï¿½ï¿½ï¿½ï¿½ï¿½Â·ï¿½É¡ï¿½Ë«ï¿½ï¿½ PID ï¿½ï¿½Öµ */
     chassis_rise_init();
     g_lift_init_done = 1u;
 
-    /* ¹âµçÐÅºÅ£¨4 Â·£¬ÄÚ²¿°ó¶¨ PG7/PG4/PD15/PD12£© */
+    /* ï¿½ï¿½ï¿½ï¿½ÅºÅ£ï¿½4 Â·ï¿½ï¿½ï¿½Ú²ï¿½ï¿½ï¿½ PG7/PG4/PD15/PD12ï¿½ï¿½ï¿½ï¿½Ì¨ï¿½ï¿½ï¿½ï¿½ï¿½Ì²ï¿½ï¿½Ã£ï¿½ */
     (void)Light_Signal_Init();
 
     for (;;)
     {
         g_lift_loop_cnt++;
 
-        rc = get_remote_control_point();
-        s1 = (uint8_t)rc->rc.s[1];      /* ×óÉÏ²¦¸Ë */
 #if (LIFT_STAIR_ENABLE != 0)
-        s0 = (uint8_t)rc->rc.s[0];      /* ÓÒÉÏ²¦¸Ë */
-#endif
+        /* ------------- ï¿½ï¿½Ì¨ï¿½ï¿½ï¿½ï¿½ï¿½Ì£ï¿½ï¿½Ý²ï¿½ï¿½ï¿½ï¿½ë£©-------------
+         * ï¿½ï¿½ï¿½Ï²ï¿½ï¿½ï¿½ UP   = ï¿½ï¿½ï¿½ï¿½
+         * ï¿½ï¿½ï¿½Ï²ï¿½ï¿½ï¿½ DOWN = Ö´ï¿½Ð£ï¿½Ö´ï¿½ï¿½ï¿½Ú¼ï¿½Ó¹Üµï¿½ï¿½Ì£ï¿½
+         * ×¢ï¿½â£ºï¿½ï¿½Î´ò¿ªºï¿½ï¿½ï¿½ï¿½È¸ß¶ï¿½ï¿½ï¿½ chassis_up_all / down_xxx ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+         *       ï¿½á¸²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¹Ì¶ï¿½ 30 mmï¿½ï¿½ */
+        {
+            const volatile RC_ctrl_t *rc = get_remote_control_point();
+            uint8_t s0 = (uint8_t)rc->rc.s[0];      /* ï¿½ï¿½ï¿½Ï²ï¿½ï¿½ï¿½ */
 
-#if (LIFT_STAIR_ENABLE != 0)
-        /* ------------- ÉÏÌ¨½×Á÷³Ì -------------
-         * ÓÒÉÏ²¦¸Ë UP   = ÉÏÌÅ
-         * ÓÒÉÏ²¦¸Ë DOWN = Ö´ÐÐ£¨Ö´ÐÐÆÚ¼ä½Ó¹Üµ×ÅÌ£©
-         * ÆäÓà          = ²»½Ó¹Ü£¬×Ô¶¯ÅÜµã²»ÊÜÓ°Ïì */
-        if (s0 == RC_SW_UP)
-        {
-            task_sign = 1u;
-        }
-        else if (s0 == RC_SW_DOWN)
-        {
-            if (task_sign == 1u)
+            if (s0 == RC_SW_UP)
             {
-                Chassis_Takeover_Set(0.0f, 0.0f, 0.0f);
-
-                /* ------ ½×¶Î 1£ºËÄÌõÍÈÌ§Éýµ½Î» ------ */
-                while (1)
+                task_sign = 1u;
+            }
+            else if (s0 == RC_SW_DOWN)
+            {
+                if (task_sign == 1u)
                 {
-                    chassis_up_all();
-                    chassis_pid();
-                    guide_pid();
-                    STEP_LOOP_DELAY();
-                    if (chassis_motor[0].RxData.Total_Output_Angle_Deg < -700.0f)
+                    Chassis_Takeover_Set(0.0f, 0.0f, 0.0f);
+
+                    /* ------ ï¿½×¶ï¿½ 1ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì§ï¿½ï¿½ï¿½ï¿½Î» ------ */
+                    while (1)
                     {
-                        break;
+                        chassis_up_all();
+                        chassis_pid();
+                        guide_pid();
+                        STEP_LOOP_DELAY();
+                        if (chassis_motor[0].RxData.Total_Output_Angle_Deg < -700.0f)
+                        {
+                            break;
+                        }
                     }
-                }
 
-                /* ------ ½×¶Î 2£ºÇ°½ø + ¹âµçÐÅºÅ·Ö¶ÎÏÂ½µ ------ */
-                while (1)
-                {
-                    guide_forward();
-                    guide_pid();
-                    chassis_pid();
-                    Light_Signal_Update();
-                    chassis_speedset(FORWARD_SPEED, 0.0f, 0.0f);
-
-                    /* CH1£ºÈý¡¢ËÄºÅÍÈÏÈÂäµØ£¬³µÍùÇ°³å */
-                    while ((Light_Signal_Get(LIGHT_SIGNAL_CH1) == 0u) &&
-                           (guide_motor[0].RxData.Total_Output_Angle_Deg < -180.0f))
+                    /* ------ ï¿½×¶ï¿½ 2ï¿½ï¿½Ç°ï¿½ï¿½ + ï¿½ï¿½ï¿½ï¿½ÅºÅ·Ö¶ï¿½ï¿½Â½ï¿½ ------ */
+                    while (1)
                     {
-                        chassis_down_3_4();
+                        guide_forward();
                         guide_pid();
                         chassis_pid();
-                        chassis_speedset(0.8f, 0.0f, 0.0f);
                         Light_Signal_Update();
-                        STEP_LOOP_DELAY();
+                        chassis_speedset(FORWARD_SPEED, 0.0f, 0.0f);
 
-                        /* CH2£ºµ¼Ïòµç»ú»ØÊÕ */
-                        while (Light_Signal_Get(LIGHT_SIGNAL_CH2) == 0u)
+                        /* CH1ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Äºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø£ï¿½ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½ */
+                        while ((Light_Signal_Get(LIGHT_SIGNAL_CH1) == 0u) &&
+                               (guide_motor[0].RxData.Total_Output_Angle_Deg < -180.0f))
                         {
-                            guide_backward();
+                            chassis_down_3_4();
                             guide_pid();
                             chassis_pid();
-                            chassis_speedset(FORWARD_SPEED, 0.0f, 0.0f);
+                            chassis_speedset(0.8f, 0.0f, 0.0f);
                             Light_Signal_Update();
                             STEP_LOOP_DELAY();
 
-                            /* CH3£ºÒ»¡¢¶þºÅÍÈÂäµØ */
-                            while (Light_Signal_Get(LIGHT_SIGNAL_CH3) == 0u)
+                            /* CH2ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
+                            while (Light_Signal_Get(LIGHT_SIGNAL_CH2) == 0u)
                             {
-                                chassis_down_1_2();
-                                chassis_speedset(0.4f, 0.0f, 0.0f);
+                                guide_backward();
                                 guide_pid();
                                 chassis_pid();
+                                chassis_speedset(FORWARD_SPEED, 0.0f, 0.0f);
                                 Light_Signal_Update();
                                 STEP_LOOP_DELAY();
 
-                                /* CH4£ºµ¼Ïò»ØÖÐ£¬Á÷³Ì½áÊø */
-                                while (Light_Signal_Get(LIGHT_SIGNAL_CH4) == 0u)
+                                /* CH3ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
+                                while (Light_Signal_Get(LIGHT_SIGNAL_CH3) == 0u)
                                 {
-                                    guide_reset();
+                                    chassis_down_1_2();
+                                    chassis_speedset(0.4f, 0.0f, 0.0f);
                                     guide_pid();
                                     chassis_pid();
-                                    chassis_speedset(0.0f, 0.0f, 0.0f);
+                                    Light_Signal_Update();
                                     STEP_LOOP_DELAY();
-                                    task_sign = 0u;   /* Íê³É£¬ÍËÌÅ */
-                                    break;
+
+                                    /* CH4ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð£ï¿½ï¿½ï¿½ï¿½Ì½ï¿½ï¿½ï¿½ */
+                                    while (Light_Signal_Get(LIGHT_SIGNAL_CH4) == 0u)
+                                    {
+                                        guide_reset();
+                                        guide_pid();
+                                        chassis_pid();
+                                        chassis_speedset(0.0f, 0.0f, 0.0f);
+                                        STEP_LOOP_DELAY();
+                                        task_sign = 0u;   /* ï¿½ï¿½É£ï¿½ï¿½ï¿½ï¿½ï¿½ */
+                                        break;
+                                    }
+
+                                    if (task_sign == 0u) { break; }
                                 }
 
                                 if (task_sign == 0u) { break; }
@@ -237,57 +195,27 @@ void Task_Lift(void *argument)
                         }
 
                         if (task_sign == 0u) { break; }
+
+                        STEP_LOOP_DELAY();   /* CH1 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½Ò²ï¿½ï¿½ï¿½×ªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã³ï¿½ CPU */
                     }
 
-                    if (task_sign == 0u) { break; }
-
-                    STEP_LOOP_DELAY();   /* CH1 ÒÑÂú×ãÊ±Õâ²ãÒ²»á¿Õ×ª£¬±ØÐëÈÃ³ö CPU */
+                    /* ï¿½ï¿½ï¿½Ì½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì£ï¿½ï¿½ï¿½ Task_Chassis ï¿½Ö¸ï¿½Ò£ï¿½ï¿½ / ï¿½ï¿½ï¿½ï¿½ï¿½ */
+                    Chassis_Takeover_Release();
                 }
-
-                /* Á÷³Ì½áÊø£¬½»»¹µ×ÅÌ£¨ÓÉ Task_Chassis »Ö¸´Ò£¿Ø / µã±í£© */
-                Chassis_Takeover_Release();
             }
-        }
-        else
-        {
-            task_sign = 0u;
+            else
+            {
+                task_sign = 0u;
+            }
         }
 #endif /* LIFT_STAIR_ENABLE */
 
-        /* ------------- Ì§Éý¸ß¶ÈÇëÇó£¨°´×óÉÏ²¦¸ËÈýµµ£¬¹Ì¶¨Öµ£©-------------
-         * ×îÉÏ·½ RC_SW_UP  ¡ú ËÄÍÈ 30 mm£¨Ò£¿ØÒ¡²Ù£©
-         * ×îÏÂ·½ RC_SW_DOWN¡ú Ç°ÍÈ 30 mm¡¢ºóÍÈ 102 mm£¨ÉÏÐ±ÆÂ×ËÌ¬£¬ºó±ÈÇ°¸ß 72 mm£©
-         * ÖÐÎ»   RC_SW_MID ¡ú ËÄÍÈ 10 mm£¨´ý»ú£©
-         * Ç°/ºóÍÈ¸÷×Ô°´ LIFT_RATE_MAX_MM_S ÏÞËÙ¹ý¶É£¬²»»áÒ»²½Ìø¡£ */
-        switch (s1)
-        {
-        case RC_SW_UP:
-            tgt_f = LIFT_HEIGHT_MANUAL_MM;
-            tgt_r = LIFT_HEIGHT_MANUAL_MM;
-            break;
+        /* ------------- ï¿½ï¿½ï¿½È¹Ì¶ï¿½ 30 mm -------------
+         * ï¿½ï¿½ï¿½ï¿½Ò£ï¿½Ø£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ó²¦¸ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Ò¡ï¿½ï¿½ï¿½ï¿½Ã´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½ï¿½ï¿½ï¿½ï¿½Í¬Ò»ï¿½ß¶ï¿½ 30 mmï¿½ï¿½
+         * Ä¿ï¿½ï¿½Ç¶Èµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ chassis_rise ï¿½Ú²ï¿½ï¿½ï¿½ POS_SLEW ï¿½ï¿½ï¿½Æ£ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
+        chassis_rise_set_height_all(s_lift_height_mm);
 
-        case RC_SW_DOWN:
-            tgt_f = LIFT_HEIGHT_SLOPE_F_MM;
-            tgt_r = LIFT_HEIGHT_SLOPE_R_MM;
-            break;
-
-        default:                       /* RC_SW_MID / Òì³£Öµ£º´ý»ú¸ß¶È */
-            tgt_f = LIFT_HEIGHT_IDLE_MM;
-            tgt_r = LIFT_HEIGHT_IDLE_MM;
-            break;
-        }
-
-        s_height_f_cmd = lift_ramp_to(s_height_f_cmd, tgt_f, LIFT_RATE_MAX_MM_S);
-        s_height_r_cmd = lift_ramp_to(s_height_r_cmd, tgt_r, LIFT_RATE_MAX_MM_S);
-
-        if (s_height_f_cmd > LIFT_HEIGHT_MAX_MM) { s_height_f_cmd = LIFT_HEIGHT_MAX_MM; }
-        if (s_height_f_cmd < LIFT_HEIGHT_MIN_MM) { s_height_f_cmd = LIFT_HEIGHT_MIN_MM; }
-        if (s_height_r_cmd > LIFT_HEIGHT_MAX_MM) { s_height_r_cmd = LIFT_HEIGHT_MAX_MM; }
-        if (s_height_r_cmd < LIFT_HEIGHT_MIN_MM) { s_height_r_cmd = LIFT_HEIGHT_MIN_MM; }
-
-        chassis_rise_set_height_fr(s_height_f_cmd, s_height_r_cmd);
-
-        /* C610 Ö»ÔÚÊÕµ½ÐÂÖ¸ÁîÊ±¸Ä±äÊä³ö£ºÃ¿ÅÄ¶¼ÒªË¢ÐÂÒ»´ÎµçÁ÷»· */
+        /* C610 Ö»ï¿½ï¿½ï¿½Õµï¿½ï¿½ï¿½Ö¸ï¿½ï¿½Ê±ï¿½Ä±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½Ä¶ï¿½ÒªË¢ï¿½ï¿½Ò»ï¿½Îµï¿½ï¿½ï¿½ï¿½ï¿½ */
         chassis_pid();
         guide_pid();
 

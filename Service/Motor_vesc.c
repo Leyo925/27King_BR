@@ -33,12 +33,10 @@ void Chassis_Init(Chassis_TypeDef *chassis,
     chassis->motor[WHEEL_RL] = rl;
     chassis->motor[WHEEL_RR] = rr;
 
-    /* 默认四个电机方向一致，刹车状态清零 */
+    /* 默认四个电机方向一致 */
     for (int i = 0; i < WHEEL_NUM; i++)
     {
         chassis->dir[i] = 1;
-        chassis->brake_target_rpm[i] = 0.0f;
-        chassis->brake_still_cnt[i] = 0;
     }
 
 //    /* RL（后左，ID 121）实测转向相反，方向取反 */
@@ -160,9 +158,8 @@ void Chassis_GetFeedbackVelocity(const Chassis_TypeDef *chassis, Chassis_Velocit
 /**
  * @brief   Chassis_Stop：停车
  * @param   chassis 底盘结构体指针
- * @param   dt      本周期时长(s)
- * @note    等价于 Chassis_Move(c, 0, 0, 0, dt)：仍会走软刹车缓降，
- *          停稳后由 Chassis_Move 内部切手刹锁死。
+ * @param   dt      本周期时长(s)（手刹方案下不参与计算，保留以兼容调用方）
+ * @note    等价于 Chassis_Move(c, 0, 0, 0, dt)：期望转速进死区后当拍手刹锁死。
  */
 void Chassis_Stop(Chassis_TypeDef *chassis, float dt)
 {
@@ -175,6 +172,7 @@ void Chassis_Stop(Chassis_TypeDef *chassis, float dt)
  * @param   vx       前后线速度 m/s（前为正）
  * @param   vy       左右线速度 m/s（左为正）
  * @param   wz       旋转角速度 rad/s（逆时针为正）
+ * @param   dt       本周期时长(s)（手刹方案下不参与计算，保留以兼容调用方）
  * @note    需在控制循环中持续调用（VESC 转速指令需不断刷新）
  */
 void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz, float dt)
@@ -183,7 +181,7 @@ void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz, float 
     float wheel_vel[WHEEL_NUM];
 
     if (chassis == NULL) { return; }
-    if (dt <= 0.0f) { dt = 0.001f; }   /* 防御：避免软刹车缓降速率除零/异常 */
+    (void)dt;   /* 已取消软刹车缓降，dt 不再参与计算 */
 
     vel.vx = vx;
     vel.vy = vy;
@@ -202,48 +200,16 @@ void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz, float 
         {
             if (rpm > -CHASSIS_STOP_RPM && rpm < CHASSIS_STOP_RPM)
             {
-                /* ===== 软刹车缓降 + 停稳后手刹锁死 ===== */
-                float fb_erpm = chassis->motor[i]->RxData.ERpm;   /* 实际电转速反馈 */
-                float target  = chassis->brake_target_rpm[i];      /* 缓降目标转速 */
-
-                /* 目标转速缓降到 0（软刹车） */
-                float step = CHASSIS_BRAKE_DECEL * dt;
-                if (target >  step)      target -= step;
-                else if (target < -step) target += step;
-                else                     target  = 0.0f;
-                chassis->brake_target_rpm[i] = target;
-
-                /* 停稳判定：实际转速连续低速 STILL_CYCLES 个周期 */
-                if (fb_erpm > -CHASSIS_BRAKE_STILL_ERPM && fb_erpm < CHASSIS_BRAKE_STILL_ERPM)
-                {
-                    /* 限幅到 STILL_CYCLES 就不再累加，防止 uint16 长期低速溢出 */
-                    if (chassis->brake_still_cnt[i] < CHASSIS_BRAKE_STILL_CYCLES)
-                    {
-                        chassis->brake_still_cnt[i]++;
-                    }
-                }
-                else
-                {
-                    chassis->brake_still_cnt[i] = 0;
-                }
-
-                if (chassis->brake_still_cnt[i] >= CHASSIS_BRAKE_STILL_CYCLES)
-                {
-                    /* 已停稳：手刹锁死，防止溜坡 */
-                    chassis->motor[i]->SetHandbrake(chassis->motor[i], CHASSIS_HANDBRAKE_CURRENT_MA);
-                }
-                else
-                {
-                    /* 仍在减速：速度环软刹车缓降 */
-                    chassis->motor[i]->SetRpm(chassis->motor[i], (int32_t)target);
-                }
+                /* 死区硬刹车：当拍下发手刹电流，把转子锁在当前位置。
+                 * 不再走软刹车缓降 —— 缓降起点是上一拍目标值，摇杆回中后会继续
+                 * 正转几百毫秒，速度环积分过零时反冲，就是"松手后自己反转一小段"。 */
+                (void)chassis->motor[i]->SetHandbrake(chassis->motor[i],
+                                                      CHASSIS_HANDBRAKE_CURRENT_MA);
             }
             else
             {
-                /* 正常驱动：跟踪目标转速（供进入刹车时无缝缓降），清停稳计数 */
-                chassis->brake_target_rpm[i] = rpm;
-                chassis->brake_still_cnt[i] = 0;
-                chassis->motor[i]->SetRpm(chassis->motor[i], (int32_t)rpm);
+                /* 正常驱动：跟踪目标转速 */
+                (void)chassis->motor[i]->SetRpm(chassis->motor[i], (int32_t)rpm);
             }
         }
     }

@@ -37,12 +37,12 @@
 #define CHASSIS_PI          3.14159265358979f
 
 /* ===== 底盘几何参数（按实际车体测量后修改）===== */
-#define WHEEL_RADIUS        0.077f               /* 麦轮半径（m），按新轮径实测修改 */
+#define WHEEL_RADIUS        0.0635f               /* 麦轮半径（m），按新轮径实测修改 */
 #define WHEEL_CIRCUMFERENCE (2.0f * CHASSIS_PI * WHEEL_RADIUS)  /* 轮周长（m） */
 
 /* 麦轮几何：直接量轮子中心到轮子中心的距离（不用找车体中心） */
-#define CHASSIS_WHEELBASE   0.415f                 /* 轴距：前后轮中心纵向距离 (m) */
-#define CHASSIS_TRACK       0.47942f                 /* 轮距：左右轮中心横向距离 (m) */
+#define CHASSIS_WHEELBASE   0.520f                 /* 轴距：前后轮中心纵向距离 (m) */
+#define CHASSIS_TRACK       0.5195f                 /* 轮距：左右轮中心横向距离 (m) */
 /* 麦轮旋转系数 = 半轴距 + 半轮距 = (轴距 + 轮距) / 2 */
 #define CHASSIS_MECANUM_COEF ((CHASSIS_WHEELBASE + CHASSIS_TRACK) / 2.0f)
 
@@ -57,19 +57,16 @@
 /* ===== 转速限幅 ===== */
 #define WHEEL_SPEED_MAX     2700.0f               /* 电机最大转速（RPM） */
 
-/* 静止死区：目标转速绝对值低于该值视为"停止"，切电流 0（无转矩），
- * 避免转速闭环在零速无感状态下自激抖动（电机极小幅度来回空转） */
-#define CHASSIS_STOP_RPM    5.0f
+/* 静止死区：期望转速绝对值低于该值视为"停止"，
+ * 立刻下发手刹电流锁死（硬刹车），不再做软刹车缓降。
+ * 注意死区判的是【期望转速】而不是实际转速：摇杆一回中，目标就进死区，
+ * 手刹当拍生效，不会像软刹车那样先缓降几百毫秒、再由速度环过零反冲。 */
+#define CHASSIS_STOP_RPM    2.0f
 
-/* 主动刹车（软刹车）：目标转速进入死区后，用速度环（SetRpm）把目标转速缓降到 0，
- * 减速交给 VESC 内部速度环闭环，避免外部电流刹车刹过头过零震荡；
- * 实际转速连续低速一段时间判定停稳，切电流 0 保持静止，避免无感零速观测器漂移抖动 */
-#define CHASSIS_BRAKE_DECEL         3000.0f  /* 刹车减速度（RPM/s），越大刹得越急 */
-#define CHASSIS_BRAKE_STILL_ERPM    1000.0f    /* 停稳判定阈值（ERPM）：实际转速低于此视为停 */
-#define CHASSIS_BRAKE_STILL_CYCLES  50       /* 连续低速周期数：达到才切电流 0（刹车 dt 由调用方传入）*/
-
-/* 停稳后手刹锁死电流（防溜坡） */
-#define CHASSIS_HANDBRAKE_CURRENT_MA 5000     /* 停稳锁死电流（mA），按实测调 */
+/* 死区手刹锁死电流（mA）：期望转速进入 CHASSIS_STOP_RPM 后，每个控制周期
+ * 下发 COMM_SET_CURRENT_HANDBRAKE(5A)，由 VESC 用固定电流把转子压在当前位置。
+ * 调大 = 咬得更死（发热更大），调小 = 松一些。 */
+#define CHASSIS_HANDBRAKE_CURRENT_MA 1000
 
 /* 轮子索引 */
 typedef enum
@@ -89,13 +86,11 @@ typedef struct
     float wz;   /* 旋转角速度 rad/s，逆时针为正 */
 } Chassis_Velocity;
 
-/* 底盘结构体：绑定四个电机 + 安装方向 + 刹车状态 */
+/* 底盘结构体：绑定四个电机 + 安装方向 */
 typedef struct
 {
     VESC_Motor *motor[WHEEL_NUM];   /* 四个电机指针，顺序 FL/FR/RL/RR */
     int8_t      dir[WHEEL_NUM];     /* 安装方向系数 +1/-1，用于修正电机正反转 */
-    float       brake_target_rpm[WHEEL_NUM];  /* 刹车缓降目标转速（RPM） */
-    uint16_t    brake_still_cnt[WHEEL_NUM];   /* 停稳连续计数（周期数） */
 } Chassis_TypeDef;
 
 /* 初始化底盘：绑定四个电机，方向系数默认全部 +1 */
@@ -122,11 +117,13 @@ void Chassis_GetWheelVel(const Chassis_TypeDef *chassis, float wheel_vel[WHEEL_N
 /* 反馈：轮速正解 -> 车体实际速度(vx/vy/wz)，里程计与调试观察共用 */
 void Chassis_GetFeedbackVelocity(const Chassis_TypeDef *chassis, Chassis_Velocity *vel);
 
-/* 停车：四轮目标 0（仍走软刹车缓降 + 停稳手刹，dt 传当前控制周期） */
+/* 停车：四轮目标 0（期望转速进死区 -> 当拍手刹锁死，dt 现已不参与计算） */
 void Chassis_Stop(Chassis_TypeDef *chassis, float dt);
 
 /* 底盘运动：把车体速度分解并下发到四个电机（RPM 模式），需在控制循环中持续调用
- * @param  dt  本周期时长(s)，供软刹车缓降速率换算用（由控制循环实测传入） */
+ * 期望转速 |rpm| < CHASSIS_STOP_RPM 时，当拍改发手刹电流 CHASSIS_HANDBRAKE_CURRENT_MA；
+ * 否则正常下发 SetRpm。
+ * @param  dt  本周期时长(s)，保留参数兼容调用方（手刹方案不再需要它做缓降换算） */
 void Chassis_Move(Chassis_TypeDef *chassis, float vx, float vy, float wz, float dt);
 
 /////* 轮上扭矩(Nm) → 电机电流(A) */

@@ -44,8 +44,21 @@ void  chassis_rise_set_height(float mm);
  * 用于上斜坡姿态（后腿比前腿高）。内部同样限幅到 [10, 310]。 */
 void  chassis_rise_set_height_fr(float front_mm, float rear_mm);
 
+/* 逐腿定高（mm）：mm_in[i] 对应 chassis_motor[i]，
+ *   下标 0/1/2/3 = 电调 ID1/ID2/ID3/ID4（ID1/ID2 后腿，ID3/ID4 前腿）。
+ * 每项单独限幅到 [10, 310]；用于"某一条腿单独定高"的场合。 */
+void  chassis_rise_set_height_all(const float mm_in[4]);
+
 /* 当前请求高度（mm），调试观察用 */
 float chassis_rise_get_height(void);
+
+/* 调试观察（Watch 直接看，单位 mm）：
+ *   g_lift_height_each[0..3] 逐腿高度，下标 = 电调 ID1~ID4
+ *   g_lift_height_mm         前腿（ID3/ID4）平均
+ *   g_lift_height_rear_mm    后腿（ID1/ID2）平均 */
+extern volatile float g_lift_height_each[4];
+extern volatile float g_lift_height_mm;
+extern volatile float g_lift_height_rear_mm;
 
 void chassis_pid(void);
 
